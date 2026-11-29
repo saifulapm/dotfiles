@@ -200,20 +200,67 @@ test('an attach keeps the idle timeout its caller names', () => {
   assert.deepEqual(calls(home), ['attach --extension=chromium --idle-timeout=5']);
 });
 
-test('chromium-tabs closes only the tabs of a grey Playwright group', async () => {
+test('an attach to the desktop chromium colours its tab group cyan, whatever the caller set', () => {
+  const { home, env } = scratch();
+  withDesktopChromium(home);
+  exe(join(home, 'real/playwright-cli'), '#!/bin/sh\necho "${PLAYWRIGHT_MCP_SESSION_COLOR-none}" >> "$HOME/color.log"\n');
+  const run = (extra, ...args) => spawnSync('bash', [wrapper, ...args], { encoding: 'utf8', env: { ...env, XDG_RUNTIME_DIR: home, ...extra }, cwd: home });
+  assert.equal(run({}, 'attach', '--extension=chromium').status, 0);
+  assert.equal(run({ PLAYWRIGHT_MCP_SESSION_COLOR: 'red' }, 'attach', '--extension=chromium').status, 0);
+  assert.deepEqual(calls(home, 'color.log'), ['cyan', 'cyan']);
+});
+
+// A stub chrome with session storage, and the listeners bg.js adds to it.
+async function chromiumTabs(groups = [], store = {}) {
   const removed = [];
   const listeners = {};
   globalThis.chrome = {
-    tabGroups: { onUpdated: { addListener: (f) => (listeners.updated = f) }, query: async () => [] },
+    tabGroups: { onUpdated: { addListener: (f) => (listeners.updated = f) }, query: async () => groups },
     tabs: { query: async ({ groupId }) => [{ id: groupId * 10 }, { id: groupId * 10 + 1 }], remove: async (ids) => removed.push(...ids) },
-    runtime: { onStartup: { addListener() {} }, onInstalled: { addListener() {} } },
+    storage: { session: { get: async (k) => (k in store ? { [k]: store[k] } : {}), set: async (o) => Object.assign(store, o) } },
+    runtime: { onStartup: { addListener: (f) => (listeners.startup = f) }, onInstalled: { addListener: (f) => (listeners.installed = f) } },
   };
-  await import(join(repo, 'home/dot_local/share/dots/chromium-tabs/bg.js'));
-  await listeners.updated({ id: 1, color: 'green', title: 'Playwright · cli' });
+  new Function(readFileSync(join(repo, 'home/dot_local/share/dots/chromium-tabs/bg.js'), 'utf8'))();
+  return { removed, listeners };
+}
+
+test('chromium-tabs closes a cyan agent group once it turns grey, and leaves other grey groups', async () => {
+  const { removed, listeners } = await chromiumTabs();
+  await listeners.updated({ id: 1, color: 'cyan', title: 'walk-account' });
   await listeners.updated({ id: 2, color: 'grey', title: 'Work' });
   await listeners.updated({ id: 5, color: 'grey', title: 'Playwright notes' });
   await listeners.updated({ id: 3, color: 'grey' });
   assert.deepEqual(removed, []);
+  await listeners.updated({ id: 1, color: 'grey', title: 'walk-account' });
+  assert.deepEqual(removed, [10, 11]);
   await listeners.updated({ id: 4, color: 'grey', title: 'Playwright · cli' });
-  assert.deepEqual(removed, [40, 41]);
+  assert.deepEqual(removed, [10, 11, 40, 41]);
+});
+
+test('chromium-tabs remembers cyan groups across a service worker restart', async () => {
+  const store = {};
+  const first = await chromiumTabs([], store);
+  await first.listeners.updated({ id: 7, color: 'cyan', title: 'chromium' });
+  const second = await chromiumTabs([], store);
+  await second.listeners.updated({ id: 7, color: 'grey', title: 'chromium' });
+  assert.deepEqual(second.removed, [70, 71]);
+});
+
+test('at browser start chromium-tabs closes every cyan group and every grey default one, as no session is live then', async () => {
+  const { removed, listeners } = await chromiumTabs([
+    { id: 1, color: 'cyan', title: 'chromium' },
+    { id: 2, color: 'grey', title: 'Work' },
+    { id: 3, color: 'grey', title: 'Playwright · cli' },
+    { id: 4, color: 'blue', title: 'Mine' },
+  ]);
+  await listeners.startup();
+  assert.deepEqual(removed.sort(), [10, 11, 30, 31]);
+});
+
+test('a reloaded chromium-tabs keeps live cyan groups and learns them', async () => {
+  const { removed, listeners } = await chromiumTabs([{ id: 6, color: 'cyan', title: 'walk-account' }]);
+  await listeners.installed();
+  assert.deepEqual(removed, []);
+  await listeners.updated({ id: 6, color: 'grey', title: 'walk-account' });
+  assert.deepEqual(removed, [60, 61]);
 });

@@ -3,6 +3,6 @@
   "name": "dots tabs",
   "version": "1",
   "description": "Closes the tabs an agent's Playwright session leaves behind",
-  "permissions": ["tabs", "tabGroups"],
+  "permissions": ["tabs", "tabGroups", "storage"],
   "background": { "service_worker": "bg.js" }
 }

@@ -54,6 +54,8 @@ if [[ $subcommand == attach && -n $extension ]]; then
     token=$(playwright-extension-token); then
     export PLAYWRIGHT_MCP_EXTENSION_TOKEN=$token
   fi
+  # The session's tab group is titled with its name, so cyan is what tells chromium-tabs the group is an agent's.
+  export PLAYWRIGHT_MCP_SESSION_COLOR=cyan
   mkdir -p "$marks" && : >"$mark"
 fi
 
