@@ -24,7 +24,7 @@ const REASONS = {
 const reasonText = (r) => REASONS[r] || "can't read";
 
 // One card fits this many; the rows come from files anyone can write, and a thousand froze the shell.
-const MOST = { accounts: 4, limits: 4, balances: 10, usage: 6 };
+const MOST = { accounts: 4, limits: 4, balances: 10, usage: 7 };
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

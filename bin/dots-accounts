@@ -144,12 +144,12 @@ const unix = (v) => (typeof v === 'number' ? iso(v * 1000) : null);
 const own = (provider, label, kind = 'money') => ({ provider, label, account: null, kind });
 const money = (names, value, limit, unit) => ({ ...names, metric: 'balance', kind: 'money', value, limit, unit, resets_at: null });
 
-async function elevenlabs(signal) {
-  const body = await fetchJSON(ELEVENLABS + '/v1/user/subscription', { 'xi-api-key': await key('AI/elevenlabs/main', signal) }, signal, 'no-key');
+async function elevenlabs(org, signal) {
+  const body = await fetchJSON(ELEVENLABS + '/v1/user/subscription', { 'xi-api-key': await key('AI/elevenlabs/' + org, signal) }, signal, 'no-key');
   const used = num(body && body.character_count);
   const cap = num(body && body.character_limit);
   if (used === null || cap === null) throw new Failure('shape');
-  return [{ ...own('elevenlabs', 'ElevenLabs'), metric: 'characters', kind: 'count', value: used, limit: cap, unit: 'characters', resets_at: unix(body.next_character_count_reset_unix) }];
+  return [{ ...own('elevenlabs', 'ElevenLabs ' + org), metric: 'characters', kind: 'count', value: used, limit: cap, unit: 'characters', resets_at: unix(body.next_character_count_reset_unix) }];
 }
 
 // The billing key has the usage scope; the main key is the fallback when the billing key is not in the store.
@@ -280,7 +280,7 @@ function sources() {
     ...claudes,
     { name: 'deepseek', names: own('deepseek-ai', 'DeepSeek'), run: deepseek },
     { name: 'openrouter', names: own('openrouter', 'OpenRouter', 'spend'), run: openrouter },
-    { name: 'elevenlabs', names: own('elevenlabs', 'ElevenLabs', 'count'), run: elevenlabs },
+    ...['main', 'alt'].map((org) => ({ name: 'elevenlabs-' + org, names: own('elevenlabs', 'ElevenLabs ' + org, 'count'), run: (signal) => elevenlabs(org, signal) })),
     { name: 'fal', names: own('fal', 'fal'), run: fal },
     ...['main', 'alt'].map((org) => ({ name: 'anthropic-' + org, names: own('anthropic', 'Anthropic ' + org), run: (signal) => anthropic(org, signal) })),
     { name: 'jina', names: own('jina', 'Jina', 'tokens'), run: jina },

@@ -247,6 +247,6 @@ test('a flood of rows is cut to what one card can show', () => {
   assert.ok(v.accounts.length <= 4, v.accounts.length);
   assert.ok(v.accounts.every((a) => a.limits.length <= 4));
   assert.ok(v.balances.length <= 10, v.balances.length);
-  assert.ok(v.usage.length <= 6, v.usage.length);
+  assert.ok(v.usage.length <= 7, v.usage.length);
   assert.ok(accountsItems(v).length <= 50);
 });

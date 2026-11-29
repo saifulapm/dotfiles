@@ -370,7 +370,7 @@ test('no token reaches the output or the cache', async (t) => {
 const R = (provider, label, metric, kind, value, limit, unit, resets_at, state = 'ok', reason = null) => ({ provider, label, account: null, metric, kind, value, limit, unit, resets_at, state, reason });
 const DEEPSEEK_ROW = R('deepseek-ai', 'DeepSeek', 'balance', 'money', 12.34, null, 'USD', null);
 const OPENROUTER_ROW = R('openrouter', 'OpenRouter', 'this month', 'spend', 1.75, null, 'USD', null);
-const ELEVEN_ROW = R('elevenlabs', 'ElevenLabs', 'characters', 'count', 11500, 32000, 'characters', '2026-10-26T07:33:20Z');
+const ELEVEN_ROWS = ['main', 'alt'].map((org) => R('elevenlabs', 'ElevenLabs ' + org, 'characters', 'count', 11500, 32000, 'characters', '2026-10-26T07:33:20Z'));
 const FAL_ROW = R('fal', 'fal', 'balance', 'money', 24.5, null, 'USD', null);
 const JINA_ROW = R('jina', 'Jina', 'balance', 'tokens', 953604107, null, 'tokens', null);
 const CONTEXT7_ROWS = ['main', 'alt', 'clt'].map((id) => ({ ...R('context7', 'Context7 ' + id, 'requests', 'count', 240, 1000, 'requests', '2026-12-01T00:00:00Z'), account: id }));
@@ -395,12 +395,12 @@ test('every stub answering gives the money, token and spend rows and the usage r
   const start = Date.now();
   const { out, r } = await everything(ctx);
   const wall = Date.now() - start;
-  assert.deepEqual(strip(out), [...limits('main'), DEEPSEEK_ROW, OPENROUTER_ROW, ELEVEN_ROW, FAL_ROW, ...SPEND_ROWS(), JINA_ROW, ...CONTEXT7_ROWS]);
+  assert.deepEqual(strip(out), [...limits('main'), DEEPSEEK_ROW, OPENROUTER_ROW, ...ELEVEN_ROWS, FAL_ROW, ...SPEND_ROWS(), JINA_ROW, ...CONTEXT7_ROWS]);
   assert.ok(wall < 2000, `took ${wall} ms`);
   for (const row of out) assert.equal(typeof row.as_of, 'string');
-  const eleven = s.other.find((q) => q.url === '/v1/user/subscription');
+  const eleven = s.other.filter((q) => q.url === '/v1/user/subscription');
   const fal = s.other.find((q) => q.url === '/v1/account/billing?expand=credits');
-  assert.equal(eleven.headers['xi-api-key'], 'FAKEKEY-AI-elevenlabs-main');
+  assert.deepEqual(eleven.map((q) => q.headers['xi-api-key']).sort(), ['FAKEKEY-AI-elevenlabs-alt', 'FAKEKEY-AI-elevenlabs-main']);
   assert.equal(fal.headers.authorization, 'Key FAKEKEY-AI-fal-billing');
   assert.equal(s.other.find((q) => q.url === '/user/balance').headers.authorization, 'Bearer FAKEKEY-AI-deepseek-main');
   assert.equal(s.other.find((q) => q.url === '/api/v1/activity').headers.authorization, 'Bearer FAKEKEY-AI-openrouter-manage');
@@ -414,12 +414,12 @@ test('every stub answering gives the money, token and spend rows and the usage r
     assert.equal(q.headers['anthropic-version'], '2023-06-01');
   }
   const pass = ctlLog(ctx, 'pass.log');
-  assert.deepEqual(pass.map((l) => l.argv).sort(), [['show', 'AI/anthropic/alt-admin'], ['show', 'AI/anthropic/main-admin'], ['show', 'AI/context7/alt'], ['show', 'AI/context7/clt'], ['show', 'AI/context7/main'], ['show', 'AI/deepseek/main'], ['show', 'AI/elevenlabs/main'], ['show', 'AI/fal/billing'], ['show', 'AI/jina-reader/main'], ['show', 'AI/openrouter/manage']]);
+  assert.deepEqual(pass.map((l) => l.argv).sort(), [['show', 'AI/anthropic/alt-admin'], ['show', 'AI/anthropic/main-admin'], ['show', 'AI/context7/alt'], ['show', 'AI/context7/clt'], ['show', 'AI/context7/main'], ['show', 'AI/deepseek/main'], ['show', 'AI/elevenlabs/alt'], ['show', 'AI/elevenlabs/main'], ['show', 'AI/fal/billing'], ['show', 'AI/jina-reader/main'], ['show', 'AI/openrouter/manage']]);
   for (const l of pass) assert.equal(l.opts, OPTS);
   for (const text of [...['pass.log'].map((f) => readFileSync(join(ctx.ctl, f), 'utf8')), r.stdout, ...readdirSync(ctx.cache).map((f) => readFileSync(join(ctx.cache, f), 'utf8'))]) {
     assert.ok(!text.includes('FAKEKEY'), text);
   }
-  assert.deepEqual(readdirSync(ctx.cache).sort(), ['anthropic-alt-days.json', 'anthropic-alt.json', 'anthropic-main-days.json', 'anthropic-main.json', 'claude-main.json', 'context7-alt.json', 'context7-clt.json', 'context7-main.json', 'deepseek.json', 'elevenlabs.json', 'fal.json', 'jina.json', 'openrouter.json']);
+  assert.deepEqual(readdirSync(ctx.cache).sort(), ['anthropic-alt-days.json', 'anthropic-alt.json', 'anthropic-main-days.json', 'anthropic-main.json', 'claude-main.json', 'context7-alt.json', 'context7-clt.json', 'context7-main.json', 'deepseek.json', 'elevenlabs-alt.json', 'elevenlabs-main.json', 'fal.json', 'jina.json', 'openrouter.json']);
 });
 
 test('a locked store makes DeepSeek and OpenRouter auth rows and sends them no request', async (t) => {
@@ -482,7 +482,7 @@ test('a locked pass store makes elevenlabs and fal auth rows and sends no reques
   const ctx = scratch(t, s.url, ['main']);
   writeFileSync(join(ctx.ctl, 'pass-locked'), '');
   const { out } = await everything(ctx);
-  assert.deepEqual(strip(out.filter((row) => row.provider === 'elevenlabs' || row.provider === 'fal')), [placeholder('elevenlabs', 'ElevenLabs', 'auth', 'locked'), placeholder('fal', 'fal', 'auth', 'locked')]);
+  assert.deepEqual(strip(out.filter((row) => row.provider === 'elevenlabs' || row.provider === 'fal')), [placeholder('elevenlabs', 'ElevenLabs main', 'auth', 'locked'), placeholder('elevenlabs', 'ElevenLabs alt', 'auth', 'locked'), placeholder('fal', 'fal', 'auth', 'locked')]);
   assert.equal(s.other.length, 0);
 });
 
@@ -500,7 +500,7 @@ test('a 401 from a pass-key source reads as no-key, not expired', async (t) => {
   s.eleven = 401;
   const ctx = scratch(t, s.url, ['main']);
   const { out } = await everything(ctx);
-  assert.deepEqual(strip(out.filter((row) => row.provider === 'elevenlabs')), [placeholder('elevenlabs', 'ElevenLabs', 'auth', 'no-key')]);
+  assert.deepEqual(strip(out.filter((row) => row.provider === 'elevenlabs')), ['main', 'alt'].map((org) => placeholder('elevenlabs', 'ElevenLabs ' + org, 'auth', 'no-key')));
 });
 
 test('a Console key that cannot read cost is a forbidden row, a bad one no-key, a missing one no-key with no request', async (t) => {
