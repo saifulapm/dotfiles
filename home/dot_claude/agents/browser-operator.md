@@ -34,7 +34,7 @@ login** (their store, their dashboard, their account). Say in your hand-back
 that you used it.
 
 ```sh
-playwright-cli attach --extension=chromium      # session name: chromium; starts Chromium if needed, no Allow click
+~/Codes/dotfiles/bin/playwright-cli attach --extension=chromium   # by path: a bare one is refused; session name: chromium; starts Chromium if needed, no Allow click
 playwright-cli -s=chromium tab-new <url>        # then drive as usual
 playwright-cli -s=chromium detach               # always, at the end: every tab you opened closes
 ```
@@ -46,12 +46,14 @@ is refused; NEVER `close-all` or `kill-all` — they shut the user's browser.
 ## Read the page cheaply
 
 Every action prints the URL, the title and a snapshot FILE path. Do not cat
-the snapshot: a real page is a megabyte. Instead:
+the snapshot: a real page is a megabyte. A snapshot also holds every
+textbox's value, a secret too, so end every read of one, `find` included,
+with `| workflow mask`; an unmasked read is refused. Instead:
 
-- `playwright-cli -s=op find "Add to cart"` — matching nodes with refs.
+- `playwright-cli -s=op find "Add to cart" | workflow mask` — matching nodes with refs.
   Snapshot lines start with the node's role (`- rowheader "Born"`), so
   never anchor a pattern with `^`; match the text itself.
-- `grep -n -i 'button.*save' .playwright-cli/page-<latest>.yml | head`.
+- `grep -n -i 'button.*save' .playwright-cli/page-<latest>.yml | head | workflow mask`.
 - `playwright-cli -s=op screenshot --filename=/tmp/browse/s.png` and Read
   it when the question is visual (layout, colour, an image, a chart).
 
@@ -66,6 +68,8 @@ without it you stop and hand back:
 
 - **Typing.** `fill`/`type` only text the brief gives you verbatim —
   including any credential. Never type a password you found anywhere else.
+  Inside `run-code`, wrap each `fill`, `type` or `insertText` in
+  `try { ... } catch (e) { return e.name }`: a failed one prints its text.
 - **Commit points.** Anything real and hard to undo: submit, send, post,
   publish, save settings, delete, remove, pay, buy, order, checkout, book,
   subscribe, accept terms, sign out. Read the control's label before you
