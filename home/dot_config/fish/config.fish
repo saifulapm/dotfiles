@@ -47,5 +47,9 @@ if status is-interactive
     command -q mise; and mise activate fish | source
     # starship draws the prompt, with v1's starship.toml; its colours are ANSI names, so the theme's terminal palette colours it.
     command -q starship; and starship init fish --print-full-init | source
+    # fish 4.9 keeps its functions inside the binary; zoxide 0.9.8 still reads cd.fish from disk
+    if not functions -q __zoxide_cd_internal
+        status get-file functions/cd.fish | string replace -r -- '^function cd\s' 'function __zoxide_cd_internal ' | source
+    end
     command -q zoxide; and zoxide init fish | source
 end
