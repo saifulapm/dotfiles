@@ -161,7 +161,7 @@ function exe(path, body) {
   chmodSync(path, 0o755);
 }
 
-// outputs: the remote's outputs in niri's order; focused: the one with focus; active: units already running; master: an earlier viewer's ssh connection to the host is still held open; online: what tailscale status says of each peer, or null when tailscaled is not running; proxy: the remote has built wl-uinput-proxy; binds: its wayvnc ever listens on 127.0.0.1.
+// outputs: the remote's outputs in niri's order; focused: the one with focus, or null when no output is on; active: units already running; master: an earlier viewer's ssh connection to the host is still held open; online: what tailscale status says of each peer, or null when tailscaled is not running; proxy: the remote has built wl-uinput-proxy; binds: its wayvnc ever listens on 127.0.0.1.
 function run(args, { host = 'nuc', down = false, master = false, niri = true, outputs = ['DP-3'], focused = 'DP-3', active = [], clients = [], wlvnccStatus = 0, online = { mini: true, nuc: true }, proxy = true, binds = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dots-vnc-'));
   const ctl = join(dir, 'ctl');
@@ -186,7 +186,7 @@ function run(args, { host = 'nuc', down = false, master = false, niri = true, ou
   if (!binds) writeFileSync(join(remote, 'never-binds'), '');
   if (niri) writeFileSync(join(remote, 'niri'), '');
   writeFileSync(join(remote, 'outputs.json'), JSON.stringify(Object.fromEntries(outputs.map((name) => [name, { name, make: 'Dell', model: 'U2723QE' }]))));
-  writeFileSync(join(remote, 'focused.json'), JSON.stringify({ name: focused, make: 'Dell', model: 'U2723QE' }));
+  writeFileSync(join(remote, 'focused.json'), JSON.stringify(focused && { name: focused, make: 'Dell', model: 'U2723QE' }));
   writeFileSync(join(remote, 'clients.json'), JSON.stringify(clients) + '\n');
   for (const u of active) writeFileSync(join(remote, 'active', u), '');
   if (active.length && binds) writeFileSync(join(remote, 'loopback'), '');
@@ -305,6 +305,14 @@ test('a remote with no niri session is named in a notification and no unit start
   const r = run(['mini'], { host: 'mini', niri: false });
   assert.deepEqual(bodies(r), ['mini has no niri session']);
   assert.ok(r.ms < 10000, `took ${r.ms} ms`);
+  assert.notEqual(r.status, 0);
+  assert.deepEqual(starts(r), []);
+  assert.deepEqual(r.wlvncc, []);
+});
+
+test('a remote whose niri runs with no output on (its monitor off, or failed to wake) says so, not that niri is missing', () => {
+  const r = run(['mini'], { host: 'mini', focused: null });
+  assert.deepEqual(bodies(r), ['mini has no screen on: its monitor is off or did not wake']);
   assert.notEqual(r.status, 0);
   assert.deepEqual(starts(r), []);
   assert.deepEqual(r.wlvncc, []);

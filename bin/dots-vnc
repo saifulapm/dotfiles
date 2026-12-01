@@ -43,8 +43,10 @@ while IFS= read -r line; do
   case $line in NIRI_SOCKET=*) NIRI_SOCKET=${line#NIRI_SOCKET=} ;; esac
 done < <(systemctl --user show-environment 2>/dev/null)
 export NIRI_SOCKET
-focused=$(niri msg -j focused-output 2>/dev/null | jq -r '.name // empty' 2>/dev/null)
-[ -n "$focused" ] || exit 3
+# niri msg fails when no niri answers; a running niri with no output on (a monitor off, or one whose wake failed its modeset) answers null.
+focused=$(niri msg -j focused-output 2>/dev/null) || exit 3
+focused=$(jq -r '.name // empty' <<<"$focused" 2>/dev/null)
+[ -n "$focused" ] || exit 6
 # Every instance listens on 127.0.0.1:5900, so a second could not bind: an active one is reused as it is.
 read -r unit _ < <(systemctl --user list-units --state=active --plain --no-legend 'wayvnc@*.service')
 started=
@@ -76,6 +78,7 @@ case $? in
   3) die "$name has no niri session" ;;
   4) die "wayvnc on $name did not listen on 5900 within 8 s" ;;
   5) die "$name has no wl-uinput-proxy yet: run dots update there" ;;
+  6) die "$name has no screen on: its monitor is off or did not wake" ;;
   *) die "could not start wayvnc on $name" ;;
 esac
 
