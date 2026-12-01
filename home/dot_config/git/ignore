@@ -15,3 +15,5 @@ skills-lock.json
 .playwright-cli/
 **/agent-memory/
 **/agent-memory-local/
+
+**/.claude/settings.local.json
