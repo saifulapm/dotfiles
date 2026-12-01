@@ -49,13 +49,13 @@ sha256 = "01172f37db8543edb102e5cb5c64101c9f4686630804d49b419aa07b23a69996"
 
 [[pin]]
 name = "kakoune"
-version = "386d12bb97f20bdaca08dd75bb6084c182277a8a"
+version = "609b66f37d8fa0a42e91f5948d50c0fac01db96f"
 repo = "saifulapm/kakoune"
 track = "commit"
 install = "~/.local/bin/kak and ~/.local/share/kak, built from source"
 check = "kak -version"
 url = "https://github.com/saifulapm/kakoune/archive/{version}.tar.gz"
-sha256 = "0abb40e829d77a9ba3d4bc19eae542b99aeb14717ec0bc19b7cd321cc08071c4"
+sha256 = "62210b2066af7e8e9dae96ab82e46782864e9c48cca4455a5e63135dd3598a12"
 
 [[pin]]
 name = "amx"
@@ -159,12 +159,12 @@ sha256 = "8233a8bd4263bc570e5f90bbbc73e8e9b64687b1b1090f3ba6946323e88b6b4e"
 
 [[pin]]
 name = "kbd-light"
-version = "05ca86feb70304a844a7b04aa6dc1dfda8e9b4f0"
+version = "619dc6a05ac7f82542969e8690142f7f8e7f274b"
 repo = "aurora-silicon/kbd-light"
 track = "commit"
 install = "/usr/bin/aurora-kbd-light and its system unit on the MacBook, the keyboard light following the room's light"
 url = "https://github.com/aurora-silicon/kbd-light/archive/{version}.tar.gz"
-sha256 = "cf81bdd0434621cad69332cdf6d263186f2275b4429502064a2928dd49dc5086"
+sha256 = "8bfa327121f81667cc2787429d5aaa89e469c79e3dc885b82d9213fe1d402a6f"
 
 [[pin]]
 name = "elfeed-kak"
@@ -188,11 +188,11 @@ sha256 = "90de5e641854fb27c21cbad4aca3f8cf954e4ab355c266051c23e4202788c70d"
 
 [[pin]]
 name = "cliairplay"
-version = "0.5.17"
+version = "0.5.19"
 repo = "music-assistant/airplay-cli"
 install = "~/.local/bin/cliairplay on the mini, the office HomePod's AirPlay 2 sender"
 url = "https://github.com/music-assistant/airplay-cli/releases/download/v{version}/cliairplay-linux-aarch64"
-sha256 = "1caaa37c539b0f19d84c0d63170a4d6f112b4aed1002b5205d790d9a0a8d0fda"
+sha256 = "81a307454c062be66784ae98e87de5803215a4e52cbd319515403d3c6f025a34"
 
 [[pin]]
 name = "scrcpy"
