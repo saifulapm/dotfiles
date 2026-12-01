@@ -69,13 +69,13 @@ sha256 = "5c58ff5a3c28511e63848603387d091474a22478e45bf9ca23dd86356aba953f"
 
 [[pin]]
 name = "workflow"
-version = "a5e30ec37e9e3c1798d119b65db3c93188c40e67"
+version = "a1f8798935fa7c7ca36d91dab232f7fa17ff3f6a"
 repo = "saifulapm/workflow"
 track = "commit"
 install = "~/.local/bin/mem, ~/.local/bin/workflow and ~/.local/bin/hub, built with cargo"
 runs = "mem --version && workflow --version && hub --version"
 url = "https://github.com/saifulapm/workflow/archive/{version}.tar.gz"
-sha256 = "e05b82db4d2c96057338b493ed8ffa4a90384232405152436a05a5c629e6bd00"
+sha256 = "00e3edcb83de85f2306de87e6eb0256315be2ab60fbcd6a26c3bcba56b4914fd"
 
 [[pin]]
 name = "pxy"
@@ -188,11 +188,11 @@ sha256 = "90de5e641854fb27c21cbad4aca3f8cf954e4ab355c266051c23e4202788c70d"
 
 [[pin]]
 name = "cliairplay"
-version = "0.5.19"
+version = "0.5.20"
 repo = "music-assistant/airplay-cli"
 install = "~/.local/bin/cliairplay on the mini, the office HomePod's AirPlay 2 sender"
 url = "https://github.com/music-assistant/airplay-cli/releases/download/v{version}/cliairplay-linux-aarch64"
-sha256 = "81a307454c062be66784ae98e87de5803215a4e52cbd319515403d3c6f025a34"
+sha256 = "95d5fff13bb2b0388320f9b1c30efdc1e1e6d6c2f8cd5aee721d2ed33fb0c869"
 
 [[pin]]
 name = "scrcpy"
