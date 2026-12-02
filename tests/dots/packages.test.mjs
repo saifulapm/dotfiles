@@ -112,3 +112,9 @@ test('yt-dlp is not a package', () => {
 test('a CJK face covering Hangul, kana and Han is declared for every arch', () => {
   assert.equal(byName.get('google-noto-sans-cjk-vf-fonts')?.arch, 'all');
 });
+
+// aria2c downloads a magnet link or a .torrent; the fish function torrent wraps it.
+test('aria2 is declared for every arch', () => {
+  assert.equal(byName.get('aria2')?.arch, 'all');
+  assert.match(byName.get('aria2').why, /\w/);
+});

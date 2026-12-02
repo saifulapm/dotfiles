@@ -858,3 +858,8 @@ why = "prints the raw Wayland input events a key or button sends, for debugging 
 name = "waypipe"
 arch = "all"
 why = "runs one app from another machine over ssh: waypipe ssh <machine> <app>"
+
+[[package]]
+name = "aria2"
+arch = "all"
+why = "aria2c, the torrent and magnet downloader behind the fish function torrent"
