@@ -190,6 +190,18 @@ test('picture-in-picture, viewers, Files and Chromium sign-in and sharing window
   assert.match(block(/footclient/), /scroll-factor 1\.5/);
 });
 
+// Tiled, scrcpy's phone is stretched to its column. The emulator's phone and its toolbar open under one title, so one rule covers both: it floats neither, and parks what floats by itself, the toolbar, which would sit in the middle of the screen.
+test('scrcpy floats by the right edge, and the Android emulator\'s toolbar waits there while its phone tiles', () => {
+  const rules = readFileSync(new URL('../../home/dot_config/niri/rules.kdl', import.meta.url), 'utf8');
+  const block = (re) => rules.split(/^window-rule /m).find((r) => re.test(r)) ?? '';
+  const scrcpy = block(/app-id="\^scrcpy\$"/);
+  assert.match(scrcpy, /open-floating true/);
+  assert.match(scrcpy, /default-floating-position x=32 y=0 relative-to="right"/);
+  const emulator = block(/app-id="\^Emulator\$"/);
+  assert.doesNotMatch(emulator, /open-floating|title=/);
+  assert.match(emulator, /default-floating-position x=32 y=0 relative-to="right"/);
+});
+
 // niri suspends on the power key before any bind unless its handling is off, and Asahi's resume can leave the display dead.
 test('the power key opens Control on Power instead of suspending', () => {
   const config = readFileSync(new URL('../../home/dot_config/niri/config.kdl', import.meta.url), 'utf8');

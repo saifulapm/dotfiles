@@ -46,6 +46,17 @@ window-rule {
     open-focused false
     default-floating-position x=0 y=8 relative-to="bottom"
 }
+// scrcpy's mirror of a phone floats by the right edge at the size it asks for: tiled, it is stretched to its column.
+window-rule {
+    match app-id="^scrcpy$"
+    open-floating true
+    default-floating-position x=32 y=0 relative-to="right"
+}
+// The Android emulator's toolbar is a window of its own that floats in the middle of the screen, so it waits by the right edge; its phone opens under the same title, which leaves no rule to float the phone apart from it, and tiles.
+window-rule {
+    match app-id="^Emulator$"
+    default-floating-position x=32 y=0 relative-to="right"
+}
 // Terminals scroll 1.5 times the touchpad's speed.
 window-rule {
     match app-id="^foot$"
