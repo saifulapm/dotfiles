@@ -25,6 +25,7 @@ case $1 in
   is-active) if [ -e "$S/active/$2" ]; then echo active; else echo inactive; exit 3; fi ;;
   stop) [ -e "$S/active/$2" ] && { s=$(cat "$S/active/$2"); rm -f "$S/active/$2" "$S/emulators/$s" "$S/booted/$s"; } ;;
   reset-failed) ;;
+  show-environment) cat "$S/environment" 2>/dev/null ;;
   *) exit 1 ;;
 esac
 exit 0
@@ -81,8 +82,21 @@ function scratch(t, { avds = ['ftc-lowend', 'ftc-modern', 'lareys'], emulator = 
   return { dir, run, log, up };
 }
 
-test('boots the AVD as a unit of its own on ANGLE, and prints its serial once it has booted', (t) => {
+// The emulator reaches the host's GPU through X, and with no display it cannot start its renderer and never boots.
+test('with a display in the session it boots the AVD on the host\'s GPU', (t) => {
   const s = scratch(t);
+  writeFileSync(join(s.dir, 'environment'), 'LANG=en_US.UTF-8\nDISPLAY=:0\nWAYLAND_DISPLAY=wayland-1\n');
+  const r = s.run('lareys');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(
+    s.log('systemd-run.log'),
+    `--user --unit=dots-emulator-lareys --collect --quiet ${s.dir}/sdk/emulator/emulator -avd lareys -no-window -no-audio -no-boot-anim -no-snapshot -gpu host\n`,
+  );
+});
+
+test('without a display it boots the AVD as a unit of its own on ANGLE, and prints its serial once it has booted', (t) => {
+  const s = scratch(t);
+  writeFileSync(join(s.dir, 'environment'), 'LANG=en_US.UTF-8\nWAYLAND_DISPLAY=wayland-1\n');
   const r = s.run('ftc-modern');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, 'emulator-5554\n');

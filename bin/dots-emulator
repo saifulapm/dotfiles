@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dots-emulator <avd>: boots that Android virtual device headless as a systemd user unit, so it outlives the shell that started it, waits for the boot and prints its adb serial; one already up is reported as it is. dots-emulator stop <avd> ends it. On the ANGLE renderer: the emulator's own swiftshader segfaults on Fedora seconds in (2026-09-25 on the lareys AVD, 2026-11-15 on ftc-lowend and ftc-modern, SELinux denying execheap); ANGLE does not.
+# dots-emulator <avd>: boots that Android virtual device headless as a systemd user unit, so it outlives the shell that started it, waits for the boot and prints its adb serial; one already up is reported as it is. dots-emulator stop <avd> ends it. On the host's GPU when the session has a display, and on the ANGLE renderer when it has none: the emulator's own swiftshader segfaults on Fedora seconds in (2026-09-25 on the lareys AVD, 2026-11-15 on ftc-lowend and ftc-modern, SELinux denying execheap); ANGLE does not.
 set -uo pipefail
 {
 
@@ -49,9 +49,12 @@ fi
 
 if ! serial >/dev/null && ! active; then
   systemctl --user reset-failed "$unit" 2>/dev/null
+  # The host's GPU draws a frame in about a tenth of ANGLE's time on the CPU (2026-12-04, the lareys launcher: 32 to 97 ms against 350), but the emulator reaches it through X and never boots without a display, so a boot with no desktop session keeps ANGLE.
+  gpu=swangle_indirect
+  systemctl --user show-environment 2>/dev/null | grep -q '^DISPLAY=' && gpu=host
   systemd-run --user --unit="${unit%.service}" --collect --quiet \
     "$emulator" -avd "$avd" -no-window -no-audio -no-boot-anim -no-snapshot \
-    -gpu swangle_indirect || die "systemd-run could not start $unit"
+    -gpu "$gpu" || die "systemd-run could not start $unit"
 fi
 
 for _ in $(seq 60); do
