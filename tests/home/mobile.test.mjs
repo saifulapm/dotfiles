@@ -1,4 +1,4 @@
-// The mobile toolchain script on a scratch home, against a scratch versions.toml whose downloads are local zips and whose sdkmanager and rustup log what they are asked.
+// The mobile toolchain script on a scratch home, against a scratch versions.toml whose downloads are local files and whose sdkmanager, rustup, swiftly and uv log what they are asked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -42,6 +42,15 @@ case $1 in
 esac
 `;
 
+// uv logs each call and keeps the one tool it was asked for, listing it the way the real one does.
+const UV = `#!/bin/bash
+if [ "$*" = "tool list" ]; then cat "$HOME/uv-tool" 2>/dev/null; exit 0; fi
+echo "uv $*" >> "$HOME/calls.log"
+[ -z "$UV_FAIL" ] || exit 2
+spec=\${!#}
+printf '%s v%s\\n- %s\\n' "\${spec%%==*}" "\${spec##*==}" "\${spec%%==*}" > "$HOME/uv-tool"
+`;
+
 // zip <dir> <name> <files>: a zip of the given {path: [body, mode]} files.
 function zip(dir, name, files) {
   const work = mkdtempSync(join(dir, 'zip-'));
@@ -63,7 +72,16 @@ function world({ tools = '15859902', badSha = false } = {}) {
   writeFileSync(join(src, '.chezmoiroot'), 'home\n');
   mkdirSync(join(home, '.cargo/bin'), { recursive: true });
   writeFileSync(join(home, '.cargo/bin/rustup'), '#!/bin/sh\necho "rustup $*" >> "$HOME/calls.log"\n', { mode: 0o755 });
+  mkdirSync(join(root, 'bin'));
+  writeFileSync(join(root, 'bin/uv'), UV, { mode: 0o755 });
   mkdirSync(files);
+  for (const arch of ['aarch64', 'x86_64']) writeFileSync(join(files, `xtool-${arch}.AppImage`), `#!/bin/sh\necho "xtool for ${arch}: $*"\nswift --version\n`);
+  const swiftDir = mkdtempSync(join(files, 'swift-'));
+  mkdirSync(join(swiftDir, 'swift-6.4.3-RELEASE-fedora41/usr/bin'), { recursive: true });
+  writeFileSync(join(swiftDir, 'swift-6.4.3-RELEASE-fedora41/usr/bin/swift'), '#!/bin/sh\n[ -n "$XTOOL_SWIFT_BROKEN" ] && { echo "error while loading shared libraries" >&2; exit 127; }\necho "Swift version 6.4.3"\n', { mode: 0o755 });
+  const swiftTar = join(files, 'swift-6.4.3-RELEASE-fedora41.tar.gz');
+  const swiftTarred = spawnSync('tar', ['-czf', swiftTar, '-C', swiftDir, 'swift-6.4.3-RELEASE-fedora41'], { encoding: 'utf8' });
+  assert.equal(swiftTarred.status, 0, swiftTarred.stderr);
   const toolsZip = zip(files, `commandlinetools-linux-${tools}_latest.zip`, { 'cmdline-tools/bin/sdkmanager': [SDKMANAGER, 0o755], 'cmdline-tools/bin/avdmanager': [AVDMANAGER, 0o755], 'cmdline-tools/NOTICE.txt': [tools, 0o644] });
   const gradleZip = zip(files, 'gradle-9.7.1-bin.zip', { 'gradle-9.7.1/bin/gradle': ['#!/bin/sh\necho "Gradle 9.7.1"\n', 0o755] });
   const swiftlyDir = mkdtempSync(join(files, 'swiftly-'));
@@ -119,13 +137,34 @@ sha256.x86_64 = "${sha(swiftlyTar)}"
 name = "swift"
 version = "6.3.3"
 platform = "fedora39"
+
+[[toolchain]]
+name = "xtool-swift"
+version = "6.4.3"
+url.aarch64 = "file://${swiftTar}"
+url.x86_64 = "file://${swiftTar}"
+sha256.aarch64 = "${sha(swiftTar)}"
+sha256.x86_64 = "${sha(swiftTar)}"
+
+[[toolchain]]
+name = "xtool"
+version = "2.0.0-beta.2"
+xcode = "27.1"
+url.aarch64 = "file://${files}/xtool-aarch64.AppImage"
+url.x86_64 = "file://${files}/xtool-x86_64.AppImage"
+sha256.aarch64 = "${sha(join(files, 'xtool-aarch64.AppImage'))}"
+sha256.x86_64 = "${sha(join(files, 'xtool-x86_64.AppImage'))}"
+
+[[toolchain]]
+name = "pymobiledevice3"
+version = "11.69.1"
 `);
   return { root, src, home, files };
 }
 
 // run: renders the script for the given chezmoi arch and runs it on the world's home.
 function run(w, arch = 'arm64', extra = {}) {
-  const env = { PATH: process.env.PATH, HOME: w.home, ...extra };
+  const env = { PATH: `${w.root}/bin:${process.env.PATH}`, HOME: w.home, ...extra };
   const rendered = spawnSync('chezmoi', ['--config', join(w.root, 'none.toml'), '--source', w.src, '--override-data', JSON.stringify({ chezmoi: { arch } }), 'execute-template'], { input: SCRIPT, encoding: 'utf8', env });
   assert.equal(rendered.status, 0, rendered.stderr);
   return spawnSync('bash', ['-c', rendered.stdout], { encoding: 'utf8', env });
@@ -133,17 +172,18 @@ function run(w, arch = 'arm64', extra = {}) {
 
 const calls = (w) => (existsSync(join(w.home, 'calls.log')) ? readFileSync(join(w.home, 'calls.log'), 'utf8').trim().split('\n') : []);
 
-test('a fresh machine gets the command-line tools, the SDK packages, Gradle and rustup\'s Android targets', () => {
+test('a fresh machine gets the command-line tools, the SDK packages, Gradle, rustup\'s Android and iPhone targets, Swift and pymobiledevice3', () => {
   const w = world();
   const r = run(w);
   assert.equal(r.status, 0, r.stderr);
   const sdk = join(w.home, 'Android/Sdk');
   assert.deepEqual(calls(w), [
-    'rustup target add aarch64-linux-android x86_64-linux-android',
+    'rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios',
     `sdkmanager --sdk_root=${sdk} --licenses`,
     `sdkmanager --sdk_root=${sdk} platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;29.0.14206865`,
     'swiftly init --platform fedora39 --skip-install --no-modify-profile --quiet-shell-followup --assume-yes',
     'swiftly install 6.3.3 --use --assume-yes --post-install-file <tmp>',
+    'uv tool install --quiet pymobiledevice3==11.69.1',
   ]);
   assert.equal(readFileSync(join(sdk, 'cmdline-tools/latest/NOTICE.txt'), 'utf8'), '15859902');
   for (const dir of ['platform-tools', 'platforms/android-37.0', 'build-tools/37.0.0', 'ndk/29.0.14206865']) assert.ok(existsSync(join(sdk, dir)), dir);
@@ -152,14 +192,14 @@ test('a fresh machine gets the command-line tools, the SDK packages, Gradle and 
 });
 
 // run_onchange reruns the script whenever any toolchain line changes, so what is in place must not be fetched or installed again.
-test('a second run downloads nothing and asks sdkmanager and swiftly for nothing', () => {
+test('a second run downloads nothing and asks sdkmanager, swiftly and uv for nothing', () => {
   const w = world();
   assert.equal(run(w).status, 0);
   rmSync(w.files, { recursive: true });
   rmSync(join(w.home, 'calls.log'));
   const r = run(w);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(calls(w), ['rustup target add aarch64-linux-android x86_64-linux-android']);
+  assert.deepEqual(calls(w), ['rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios']);
 });
 
 test('a newer command-line tools pin replaces the installed tools', () => {
@@ -221,6 +261,73 @@ test('a Swift that does not run stops the script', () => {
   const r = run(w, 'arm64', { SWIFT_BROKEN: '1' });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /dots: mobile: Swift 6\.3\.3 does not run: error while loading shared libraries/);
+});
+
+// xtool builds with the swift first on PATH and needs Swift 6.4, whose own build system cannot read Fedora 45's linker version, so that Swift is xtool's alone and the swift on PATH stays swiftly's. An AppImage needs FUSE, which a container has none of, so the script never runs xtool.
+test('xtool is this arch\'s AppImage behind a script that puts its own Swift first on PATH', () => {
+  for (const [arch, name] of [['arm64', 'aarch64'], ['amd64', 'x86_64']]) {
+    const w = world();
+    const r = run(w, arch);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(statSync(join(w.home, '.local/opt/xtool-2.0.0-beta.2/xtool')).mode & 0o777, 0o755);
+    const xtool = spawnSync(join(w.home, '.local/bin/xtool'), ['dev', 'build'], { encoding: 'utf8', env: { PATH: `${w.home}/.local/bin:${process.env.PATH}`, HOME: w.home } });
+    assert.equal(xtool.stdout, `xtool for ${name}: dev build\nSwift version 6.4.3\n`);
+    assert.equal(spawnSync(join(w.home, '.local/bin/swift'), { encoding: 'utf8' }).stdout, 'swift 6.3.3\n');
+    assert.equal(readFileSync(join(w.home, '.local/opt/xtool-swift/.dots-version'), 'utf8'), '6.4.3\n');
+    assert.match(r.stdout, /^dots: mobile: Swift 6\.4\.3 for xtool$/m);
+    assert.match(r.stdout, /^dots: mobile: xtool 2\.0\.0-beta\.2$/m);
+  }
+});
+
+test('an xtool Swift at another version is replaced, with nothing of the old one left', () => {
+  const w = world();
+  const swift = join(w.home, '.local/opt/xtool-swift');
+  mkdirSync(join(swift, 'usr/lib'), { recursive: true });
+  writeFileSync(join(swift, 'usr/lib/old.so'), 'old');
+  writeFileSync(join(swift, '.dots-version'), '6.4.0\n');
+  const r = run(w);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(swift, '.dots-version'), 'utf8'), '6.4.3\n');
+  assert.equal(existsSync(join(swift, 'usr/lib/old.so')), false);
+  assert.equal(spawnSync(join(swift, 'usr/bin/swift'), { encoding: 'utf8' }).stdout, 'Swift version 6.4.3\n');
+});
+
+test('an xtool Swift that does not run stops the script', () => {
+  const w = world();
+  const r = run(w, 'arm64', { XTOOL_SWIFT_BROKEN: '1' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /dots: mobile: xtool's Swift 6\.4\.3 does not run: error while loading shared libraries/);
+});
+
+test('a pymobiledevice3 at another version is replaced by the pinned one', () => {
+  const w = world();
+  writeFileSync(join(w.home, 'uv-tool'), 'pymobiledevice3 v11.0.0\n- pymobiledevice3\n');
+  const r = run(w);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(calls(w).filter((c) => c.startsWith('uv')), ['uv tool install --quiet pymobiledevice3==11.69.1']);
+  assert.match(r.stdout, /^dots: mobile: pymobiledevice3 11\.69\.1$/m);
+});
+
+test('a pymobiledevice3 that uv cannot install stops the script', () => {
+  const w = world();
+  const r = run(w, 'arm64', { UV_FAIL: '1' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /dots: mobile: uv could not install pymobiledevice3 11\.69\.1/);
+});
+
+// The iPhone SDK comes out of an Xcode .xip that Apple hands only to a signed-in browser, and the sign-in makes a certificate on the Apple team, so the script names both steps and takes neither.
+test('a machine without the iPhone SDK or xtool\'s sign-in is told the next step for each, and one with both is told nothing', () => {
+  const w = world();
+  const r = run(w);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^dots: mobile: no iPhone SDK yet\. Next: download Xcode 27\.1's \.xip from developer\.apple\.com\/download\/all, then xtool sdk install <the \.xip>$/m);
+  assert.match(r.stdout, /^dots: mobile: xtool is not signed in\. Next: xtool auth login$/m);
+  mkdirSync(join(w.home, '.config/xtool/darwin.xtoolsdk'), { recursive: true });
+  mkdirSync(join(w.home, '.config/xtool/data'));
+  writeFileSync(join(w.home, '.config/xtool/data/XTLAuthToken'), '{}');
+  const again = run(w);
+  assert.equal(again.status, 0, again.stderr);
+  assert.doesNotMatch(again.stdout, /iPhone SDK|signed in/);
 });
 
 // Google ships the emulator for x86_64 Linux only, so the NUC alone gets it, with the image and AVD it already runs.

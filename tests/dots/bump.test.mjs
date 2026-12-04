@@ -141,10 +141,10 @@ test('the agent tools move to their repos\' head commits, one line each', () => 
   const pins = entries('pin');
   const toolchain = entries('toolchain');
   const w = world({ yaziTag: 'v26.9.1', kakSha: KAK_OLD, file });
-  // Every toolchain entry's upstream answers with the version it already has.
+  // Every toolchain entry's upstream answers with the version it already has; swift.org's one list answers for both Swifts, so the older, the swift on PATH, is listed beside xtool's.
   const v = (name) => toolchain.find((t) => t.name === name).version;
   w.serve(SDK, sdkXml({ ndk: v('ndk'), tools: v('cmdline-tools'), platform: v('platform'), buildTools: v('build-tools') }));
-  w.serve(SWIFT, swiftJson([v('swift')]));
+  w.serve(SWIFT, swiftJson([v('swift'), v('xtool-swift')]));
   for (const t of toolchain.filter((t) => t.latest === 'github')) writeFileSync(join(w.fix, 'gh', t.repo.replace('/', '_')), `v${t.version}\n`);
   const head = { amx: 'a'.repeat(40), workflow: 'b'.repeat(40), pxy: 'c'.repeat(40) };
   for (const p of pins) {
@@ -159,7 +159,7 @@ test('the agent tools move to their repos\' head commits, one line each', () => 
   const r = w.bump();
   assert.equal(r.status, 0, r.stderr);
   const old = Object.fromEntries(pins.map((p) => [p.name, p.version]));
-  assert.equal(r.stdout, ['amx', 'workflow', 'pxy'].map((n) => `${n} ${old[n]} → ${head[n]}\n`).join('') + toolchain.map((t) => `toolchain ${t.name} ${t.version} is current\n`).join(''));
+  assert.equal(r.stdout, ['amx', 'workflow', 'pxy'].map((n) => `${n} ${old[n]} → ${head[n]}\n`).join('') + toolchain.map((t) => (t.name === 'swift' ? `toolchain swift ${t.version}, upstream ${v('xtool-swift')} (by hand)\n` : `toolchain ${t.name} ${t.version} is current\n`)).join(''));
   for (const n of ['amx', 'workflow', 'pxy']) assert.match(w.read(), new RegExp(`name = "${n}"\nversion = "${head[n]}"`));
 });
 

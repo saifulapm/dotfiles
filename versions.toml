@@ -213,7 +213,7 @@ install = "~/.local/share/scrcpy/scrcpy-server on the Macs, the server the sourc
 url = "https://github.com/Genymobile/scrcpy/releases/download/v{version}/scrcpy-server-v{version}"
 sha256 = "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536"
 
-# The mobile toolchain lareys-mobile builds with, installed by run_onchange_after_47-mobile. dots bump lists each entry beside its upstream's newest stable version and rewrites none: lareys-mobile's engine pins the same platform, build-tools, NDK and Gradle in its android/setup-toolchain.sh and linker.sh, so the two move together by hand. latest says where bump looks: sdk is Google's stable channel, read from package's path or url's file name; github a repo's latest release; swift swift.org's release list.
+# The mobile toolchain lareys-mobile and PalmShop build with, installed by run_onchange_after_47-mobile. dots bump lists each entry beside its upstream's newest stable version and rewrites none: the apps' engine pins the same platform, build-tools, NDK and Gradle in its android/setup-toolchain.sh and linker.sh, so the two move together by hand. latest says where bump looks: sdk is Google's stable channel, read from package's path or url's file name; github a repo's latest release; swift swift.org's release list.
 
 [[toolchain]]
 name = "cmdline-tools"
@@ -269,12 +269,41 @@ url.x86_64 = "https://download.swift.org/swiftly/linux/swiftly-{version}-x86_64.
 sha256.aarch64 = "cc4f912fff6c7f53704fc6d22f9e8ee7fdf6bd574ad276998f7502418bf5a45a"
 sha256.x86_64 = "4c4adb7b7ad7910f38c52b94a938c309586fe395e1fe1538c397384ee36bfff0"
 
-# swift.org builds Linux toolchains for Fedora 39 and none newer that this Swift has, so swiftly installs that platform's on every machine.
+# swift.org builds Linux toolchains for Fedora 39 and none newer that this Swift has, so swiftly installs that platform's on every machine. It stays on 6.3 while Swift 6.4 cannot build on Fedora 45: 6.4 builds with Swift Build, which stops at `ld -version_details` because binutils 2.47 answers "GNU ld version 2.47.20260726", with no release after a dash, and only --build-system native, which 6.4 deprecates, gets past it.
 [[toolchain]]
 name = "swift"
 version = "6.3.3"
 latest = "swift"
 platform = "fedora39"
+
+# The Swift xtool builds with, since xtool 2 needs 6.4: swift.org's Fedora 41 toolchain, unpacked into ~/.local/opt/xtool-swift and on PATH for xtool alone, which links with its iPhone SDK's own linker.
+[[toolchain]]
+name = "xtool-swift"
+version = "6.4.3"
+latest = "swift"
+url.aarch64 = "https://download.swift.org/swift-{version}-release/fedora41-aarch64/swift-{version}-RELEASE/swift-{version}-RELEASE-fedora41-aarch64.tar.gz"
+url.x86_64 = "https://download.swift.org/swift-{version}-release/fedora41/swift-{version}-RELEASE/swift-{version}-RELEASE-fedora41.tar.gz"
+sha256.aarch64 = "c6b2537047370fa7db373480b8c9eea444157e750316f05789bce840eb2c5e42"
+sha256.x86_64 = "689d6d568fcff9d9c0ff724c8884d52704f828028d4a82dd16d63f42e69bf48b"
+
+# xtool builds an iPhone app from a Swift package on Linux, signs it and installs it on a cabled iPhone. Its 2 line is the one that reads the 2.0 iPhone SDK, and is a pre-release, which a repo's latest release never is, so bump lists the older 1 line as upstream until 2.0 is out. xcode is the Xcode whose .xip `xtool sdk install` takes the SDK from; xtool, that Xcode and xtool-swift move together.
+[[toolchain]]
+name = "xtool"
+version = "2.0.0-beta.2"
+latest = "github"
+repo = "xtool-org/xtool"
+xcode = "27.1"
+url.aarch64 = "https://github.com/xtool-org/xtool/releases/download/{version}/xtool-aarch64.AppImage"
+url.x86_64 = "https://github.com/xtool-org/xtool/releases/download/{version}/xtool-x86_64.AppImage"
+sha256.aarch64 = "954da46b983f87596bf8500365b2b5458b27d5394f95c6ec579423bb690ec910"
+sha256.x86_64 = "512fce299d48b0c59e7bd32787a07ecd018d61a529ed17757b9019d709a667fd"
+
+# Starts an app on the iPhone, screenshots it and reads its processes, none of which xtool does; installed with uv from PyPI.
+[[toolchain]]
+name = "pymobiledevice3"
+version = "11.69.1"
+latest = "github"
+repo = "doronz88/pymobiledevice3"
 
 [[pin]]
 name = "wlvncc"

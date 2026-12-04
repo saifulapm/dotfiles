@@ -82,6 +82,14 @@ test('the mobile toolchain\'s packages: JDK 25, clang and lld everywhere, adb an
   for (const name of ['java-25-openjdk-devel', 'clang', 'lld', 'android-tools', 'SDL3-devel', 'libusb1-devel', 'ffmpeg-devel']) assert.match(byName.get(name).why, /\w/, `${name} why`);
 });
 
+// xtool is an AppImage, which mounts itself with fuse3's fusermount3, and it and pymobiledevice3 reach a cabled iPhone through usbmuxd.
+test('the iPhone tools\' packages: fuse3 and usbmuxd on every arch', () => {
+  for (const name of ['fuse3', 'usbmuxd']) {
+    assert.equal(byName.get(name)?.arch, 'all', `${name} arch`);
+    assert.match(byName.get(name).why, /\w/, `${name} why`);
+  }
+});
+
 // The add-ons picked from awesome-niri (2026-10-27): clicking from the keyboard, reading raw input events, one app over ssh.
 test('wl-kbptr, wev and waypipe are declared for every arch', () => {
   for (const name of ['wl-kbptr', 'wev', 'waypipe']) {

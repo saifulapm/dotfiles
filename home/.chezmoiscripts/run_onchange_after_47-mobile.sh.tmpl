@@ -7,10 +7,13 @@
 {{- $arm := index $t "arm-build-tools" -}}
 {{- $swiftly := index $t "swiftly" -}}
 {{- $swift := index $t "swift" -}}
+{{- $xtool := index $t "xtool" -}}
+{{- $xtoolSwift := index $t "xtool-swift" -}}
+{{- $pymobiledevice3 := index $t "pymobiledevice3" -}}
 {{- $arch := .chezmoi.arch | replace "arm64" "aarch64" | replace "amd64" "x86_64" -}}
 #!/bin/bash
 {{ template "lib.sh" . }}
-# The toolchain lareys-mobile's Android shell and Rust engine build with, at the versions.toml [[toolchain]] numbers its engine also pins.
+# What the mobile apps' Android shell, iPhone shell and Rust engine build with and reach a phone through, at the versions.toml [[toolchain]] numbers.
 sdk=$HOME/Android/Sdk
 tools_version={{ $tools.version | quote }}
 tools_url={{ $tools.url | replace "{version}" $tools.version | quote }}
@@ -29,6 +32,14 @@ swiftly_url={{ index $swiftly.url $arch | replace "{version}" $swiftly.version |
 swiftly_sha256={{ index $swiftly.sha256 $arch | quote }}
 swift_version={{ $swift.version | quote }}
 swift_platform={{ $swift.platform | quote }}
+xtool_version={{ $xtool.version | quote }}
+xtool_url={{ index $xtool.url $arch | replace "{version}" $xtool.version | quote }}
+xtool_sha256={{ index $xtool.sha256 $arch | quote }}
+xcode_version={{ $xtool.xcode | quote }}
+xtool_swift_version={{ $xtoolSwift.version | quote }}
+xtool_swift_url={{ index $xtoolSwift.url $arch | replace "{version}" $xtoolSwift.version | quote }}
+xtool_swift_sha256={{ index $xtoolSwift.sha256 $arch | quote }}
+pymobiledevice3_version={{ $pymobiledevice3.version | quote }}
 
 # On disk, not in /tmp: /tmp is a small tmpfs on the Macs and the NDK does not fit.
 mkdir -p "$HOME/.cache"
@@ -42,7 +53,7 @@ fetch() {
   echo "$file"
 }
 
-"$HOME/.cargo/bin/rustup" target add aarch64-linux-android x86_64-linux-android || die "mobile: rustup could not add the Android targets"
+"$HOME/.cargo/bin/rustup" target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios || die "mobile: rustup could not add the Android and iPhone targets"
 
 # The tools' own version file names a release, not the zip's build number, so the number the zip came from is kept beside them.
 tools=$sdk/cmdline-tools/latest
@@ -119,3 +130,35 @@ fi
 out=$("$SWIFTLY_BIN_DIR/swift" --version 2>&1) || die "mobile: Swift $swift_version does not run: $out"
 # swiftly's bin dir also proxies clang and lld, which would shadow the distribution clang the engine's Android linker runs, so only these two are linked.
 for b in swift swiftc; do ln -sfn "$SWIFTLY_BIN_DIR/$b" "$HOME/.local/bin/$b"; done
+
+# xtool builds with the swift first on PATH and needs a newer one than swiftly's above, so it gets its own; the folder is emptied, not replaced, so it can be a mount.
+xtool_swift=$HOME/.local/opt/xtool-swift
+if [[ $(cat "$xtool_swift/.dots-version" 2>/dev/null) != "$xtool_swift_version" ]]; then
+  tarball=$(fetch "$xtool_swift_url" "$xtool_swift_sha256")
+  mkdir -p "$xtool_swift"
+  find "$xtool_swift" -mindepth 1 -delete
+  tar -xzf "$tarball" -C "$xtool_swift" --strip-components=1 || die "mobile: could not unpack Swift $xtool_swift_version for xtool"
+  echo "$xtool_swift_version" >"$xtool_swift/.dots-version"
+  log "mobile: Swift $xtool_swift_version for xtool"
+fi
+out=$("$xtool_swift/usr/bin/swift" --version 2>&1) || die "mobile: xtool's Swift $xtool_swift_version does not run: $out"
+
+# An AppImage needs FUSE to start, so xtool is never asked its version: the folder it sits in names it.
+xtool=$HOME/.local/opt/xtool-$xtool_version/xtool
+if [[ ! -x $xtool ]]; then
+  file=$(fetch "$xtool_url" "$xtool_sha256")
+  install -D -m 0755 "$file" "$xtool"
+  log "mobile: xtool $xtool_version"
+fi
+printf '#!/bin/sh\nPATH="%s/usr/bin:$PATH" exec "%s" "$@"\n' "$xtool_swift" "$xtool" >"$tmp/xtool"
+install -m 0755 "$tmp/xtool" "$HOME/.local/bin/xtool"
+
+# uv keeps the tool in an environment of its own and links it into ~/.local/bin.
+if ! uv tool list 2>/dev/null | grep -qxF "pymobiledevice3 v$pymobiledevice3_version"; then
+  uv tool install --quiet "pymobiledevice3==$pymobiledevice3_version" || die "mobile: uv could not install pymobiledevice3 $pymobiledevice3_version"
+  log "mobile: pymobiledevice3 $pymobiledevice3_version"
+fi
+
+# Apple hands the .xip only to a signed-in browser, and a sign-in makes a certificate on the Apple team, so both steps are named and neither is taken.
+[[ -d $HOME/.config/xtool/darwin.xtoolsdk ]] || log "mobile: no iPhone SDK yet. Next: download Xcode $xcode_version's .xip from developer.apple.com/download/all, then xtool sdk install <the .xip>"
+[[ -e $HOME/.config/xtool/data/XTLAuthToken ]] || log "mobile: xtool is not signed in. Next: xtool auth login"

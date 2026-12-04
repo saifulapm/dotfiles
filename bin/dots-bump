@@ -91,7 +91,8 @@ check_toolchain() {
     sdk) latest=$(sdk_versions "$package" "${urls[single]:-}" | sort -V | tail -n 1) || latest='' ;;
     github)
       latest=$(upstream "repos/$repo_name/releases/latest" --jq .tag_name) || latest=''
-      [[ $latest =~ ([0-9][0-9.]*)$ ]] && latest=${BASH_REMATCH[1]} || latest=''
+      # The version ends the tag, with its pre-release part when it has one.
+      [[ $latest =~ ([0-9][0-9.]*(-[0-9A-Za-z.]+)?)$ ]] && latest=${BASH_REMATCH[1]} || latest=''
       ;;
     swift)
       latest=$(curl -fsSL https://www.swift.org/api/v1/install/releases.json | grep -oE '"name" *: *"[0-9.]+"' | grep -oE '[0-9.]+' | sort -V | tail -n 1) || latest=''

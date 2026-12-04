@@ -69,7 +69,7 @@ trap 'podman rm -f -t 0 "$name" >/dev/null 2>&1; rm -rf "$snap"' EXIT
 podman run -d --rm --name "$name" --userns=keep-id --security-opt label=disable \
   --passwd-entry "saiful:*:1000:1000::$home:/bin/bash" \
   -v "$snap/src.git:/src.git:ro" -v dots-install-dnf-cache:/var/cache/libdnf5 -v dots-install-cargo-cache:$home/.cargo:U -v dots-install-rustup-cache:$home/.rustup:U \
-  -v dots-install-android-sdk:$home/Android:U -v dots-install-swiftly:$home/.local/share/swiftly:U \
+  -v dots-install-android-sdk:$home/Android:U -v dots-install-swiftly:$home/.local/share/swiftly:U -v dots-install-xtool-swift:$home/.local/opt/xtool-swift:U \
   docker.io/library/fedora:45 sleep infinity >/dev/null || { echo "FAIL: container did not start"; exit 1; }
 
 as_root "
@@ -78,7 +78,7 @@ as_root "
   echo keepcache=True >> /etc/dnf/dnf.conf
   command -v sudo >/dev/null || dnf -y -q install sudo
   # podman makes the parents of the volumes' mount points as root.
-  mkdir -p $home && chown saiful: $home $home/.local $home/.local/share
+  mkdir -p $home && chown saiful: $home $home/.local $home/.local/share $home/.local/opt
   echo 'saiful ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/saiful
   mkdir -p /opt/shim
   printf '#!/bin/bash\necho \"\$*\" >> $log\nexec /usr/bin/sudo \"\$@\"\n' > /opt/shim/sudo
@@ -204,7 +204,14 @@ swift=$(as_user "swift --version" 2>&1)
 check "swift --version shows $(tc swift) (got '${swift%%$'\n'*}')" grep -qF "Swift version $(tc swift) " <<<"$swift"
 check "swiftly's clang stays off PATH" as_user "test \"\$(fish -c 'command -v clang')\" = /usr/bin/clang"
 targets=$(as_user "~/.cargo/bin/rustup target list --installed" 2>&1)
-check "rustup has the aarch64-linux-android and x86_64-linux-android targets" bash -c 'grep -qx aarch64-linux-android <<<"$1" && grep -qx x86_64-linux-android <<<"$1"' _ "$targets"
+check "rustup has the aarch64-linux-android, x86_64-linux-android and aarch64-apple-ios targets" bash -c 'grep -qx aarch64-linux-android <<<"$1" && grep -qx x86_64-linux-android <<<"$1" && grep -qx aarch64-apple-ios <<<"$1"' _ "$targets"
+# An AppImage needs FUSE to start, which the container has none of, so xtool is only read.
+check "xtool is the $(tc xtool) AppImage for this arch" as_user "file ~/.local/opt/xtool-$(tc xtool)/xtool | grep -q \"ELF 64-bit.*\$(uname -m | sed 's/x86_64/x86-64/; s/aarch64/ARM aarch64/')\""
+check "the xtool on PATH starts that AppImage with its own Swift first" as_user "test -x ~/.local/bin/xtool && grep -qF 'PATH=\"$home/.local/opt/xtool-swift/usr/bin:\$PATH\" exec \"$home/.local/opt/xtool-$(tc xtool)/xtool\"' ~/.local/bin/xtool"
+xtool_swift=$(as_user "~/.local/opt/xtool-swift/usr/bin/swift --version" 2>&1)
+check "xtool's Swift is $(tc xtool-swift)" grep -qF "Swift version $(tc xtool-swift) " <<<"$xtool_swift"
+pmd=$(as_user "pymobiledevice3 version" 2>&1)
+check "pymobiledevice3 version shows $(tc pymobiledevice3) (got '${pmd##*$'\n'}')" test "${pmd##*$'\n'}" = "$(tc pymobiledevice3)"
 bt=$home/Android/Sdk/build-tools/$(tc build-tools)
 if [ "$(uname -m)" = aarch64 ]; then
   check "aapt2 is an arm64 binary and runs" as_user "file -L $bt/aapt2 | grep -q 'ARM aarch64' && $bt/aapt2 version"

@@ -779,6 +779,16 @@ arch = "aarch64"
 why = "builds the scrcpy pin's USB support on the Macs"
 
 [[package]]
+name = "usbmuxd"
+arch = "all"
+why = "the link to a cabled iPhone that xtool installs an app over and pymobiledevice3 starts it through"
+
+[[package]]
+name = "fuse3"
+arch = "all"
+why = "fusermount3, which the xtool AppImage mounts itself with"
+
+[[package]]
 name = "ffmpeg-devel"
 arch = "all"
 rpmfusion = "free"
