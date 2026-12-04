@@ -59,23 +59,23 @@ sha256 = "62210b2066af7e8e9dae96ab82e46782864e9c48cca4455a5e63135dd3598a12"
 
 [[pin]]
 name = "amx"
-version = "c7a3a926d13be18fa1b3a0dc8419549f5a8bb661"
+version = "3fe8df0188633577f9904308747a4c0bb25b7561"
 repo = "saifulapm/amx"
 track = "commit"
 install = "~/.local/bin/amx, built with cargo"
 runs = "amx --version"
 url = "https://github.com/saifulapm/amx/archive/{version}.tar.gz"
-sha256 = "5c58ff5a3c28511e63848603387d091474a22478e45bf9ca23dd86356aba953f"
+sha256 = "550c39104f731a2c0f644b14c6eb980e02ea9f64d2d071d45e5057127add2ed1"
 
 [[pin]]
 name = "workflow"
-version = "a1f8798935fa7c7ca36d91dab232f7fa17ff3f6a"
+version = "835cb108c6f4cd9b50cb5e554ea829edc578fcc7"
 repo = "saifulapm/workflow"
 track = "commit"
 install = "~/.local/bin/mem, ~/.local/bin/workflow and ~/.local/bin/hub, built with cargo"
 runs = "mem --version && workflow --version && hub --version"
 url = "https://github.com/saifulapm/workflow/archive/{version}.tar.gz"
-sha256 = "00e3edcb83de85f2306de87e6eb0256315be2ab60fbcd6a26c3bcba56b4914fd"
+sha256 = "5614471f851a537b14cc8a2e7f28b7d69a98d9b649df1033cd9bd0ee9a4e6859"
 
 [[pin]]
 name = "pxy"
@@ -119,14 +119,14 @@ sha256 = "aa85f02c4dd9c8662b804b09e31c66c909c2a5a2bff4d1c7a872c097470bc125"
 
 [[pin]]
 name = "lazygit"
-version = "0.66.3"
+version = "0.67.0"
 repo = "jesseduffield/lazygit"
 install = "~/.local/bin/lazygit"
 check = "lazygit --version"
 url.aarch64 = "https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_linux_arm64.tar.gz"
 url.x86_64 = "https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_linux_x86_64.tar.gz"
-sha256.aarch64 = "ac0b48237f3d0283813e7154ec063237e519532feb0470c0881a1793ee78fd42"
-sha256.x86_64 = "0a23f429a95f0d09db298b3c291536d818de066aa5a85c255806f0490ff6656b"
+sha256.aarch64 = "9d526b51c288110f5bf5d799075ba877705d350ca19537d2b8d8a7c8e5c2b1db"
+sha256.x86_64 = "0347b058ceccd067f412e6db1a40217a4161fca53663183ffe34d0ac429a3f87"
 
 [[pin]]
 name = "satty"
@@ -159,12 +159,12 @@ sha256 = "8233a8bd4263bc570e5f90bbbc73e8e9b64687b1b1090f3ba6946323e88b6b4e"
 
 [[pin]]
 name = "kbd-light"
-version = "619dc6a05ac7f82542969e8690142f7f8e7f274b"
+version = "76fe26f71d050248bd81b7265eed28740908b99a"
 repo = "aurora-silicon/kbd-light"
 track = "commit"
 install = "/usr/bin/aurora-kbd-light and its system unit on the MacBook, the keyboard light following the room's light"
 url = "https://github.com/aurora-silicon/kbd-light/archive/{version}.tar.gz"
-sha256 = "8bfa327121f81667cc2787429d5aaa89e469c79e3dc885b82d9213fe1d402a6f"
+sha256 = "06ded21213c5dfa4795f95126d44f8e76eb8f720ff4dfba25b9a139d0bc251ff"
 
 [[pin]]
 name = "elfeed-kak"
@@ -188,11 +188,11 @@ sha256 = "90de5e641854fb27c21cbad4aca3f8cf954e4ab355c266051c23e4202788c70d"
 
 [[pin]]
 name = "cliairplay"
-version = "0.5.20"
+version = "0.5.21"
 repo = "music-assistant/airplay-cli"
 install = "~/.local/bin/cliairplay on the mini, the office HomePod's AirPlay 2 sender"
 url = "https://github.com/music-assistant/airplay-cli/releases/download/v{version}/cliairplay-linux-aarch64"
-sha256 = "95d5fff13bb2b0388320f9b1c30efdc1e1e6d6c2f8cd5aee721d2ed33fb0c869"
+sha256 = "c646546339c39c82cbaeefee0c4e56e237906d03393259600cccf4c1ee9ea993"
 
 [[pin]]
 name = "scrcpy"
