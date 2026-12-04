@@ -63,3 +63,8 @@ window-rule {
     match app-id="^footclient$"
     scroll-factor 1.5
 }
+// The window studio flow opens for a Flow project, through the Playwright extension's connect page, never takes focus as it opens; studio then moves it to a workspace named flow.
+window-rule {
+    match app-id="^chromium-browser$" title="^Connect to Playwright - Chromium$"
+    open-focused false
+}
