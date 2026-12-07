@@ -13,6 +13,14 @@ primary_email={{ $primary }}
 {{- with (index $mail "others") }}
 other_email={{ join ";" . }}
 {{- end }}
+{{- with (index $mail "names") }}
+
+# A From name of an address's own, as name.ADDR, for an address that should not go out as user.name.
+[name]
+{{- range $addr, $name := . }}
+{{ $addr }}={{ $name }}
+{{- end }}
+{{- end }}
 
 [new]
 # The post-new hook routes from tag:new and then removes it.

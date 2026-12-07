@@ -397,10 +397,12 @@ def part_bytes(msg_id, part):
 # ───────────────────────────── compose / send ─────────────────────────────
 
 def identities():
-    name = nm("config", "get", "user.name").strip()
-    addrs = [nm("config", "get", "user.primary_email").strip()]
-    addrs += [a for a in nm("config", "get", "user.other_email").split() if a]
-    return [f"{name} <{a}>" if name else a for a in addrs]
+    """Your addresses as From lines, the primary first; an address with a name.ADDR line goes under that name, the rest under user.name."""
+    cfg = dict(line.split("=", 1) for line in nm("config", "list").splitlines() if "=" in line)
+    addrs = [cfg.get("user.primary_email", "").strip()]
+    addrs += [a for a in cfg.get("user.other_email", "").split(";") if a]
+    named = {k[5:].lower(): v.strip() for k, v in cfg.items() if k.startswith("name.")}
+    return [f"{n} <{a}>" if (n := named.get(a.lower(), cfg.get("user.name", "").strip())) else a for a in addrs]
 
 
 def nametag():
@@ -476,6 +478,10 @@ def write_draft(kind, arg=None, overrides=(), text=None, attach=()):
         rh = {k.lower(): v for k, v in rh.items()}
         headers = [(k, rh[k.lower()]) for k in ("From", "To", "Cc", "Subject", "In-Reply-To", "References")
                    if rh.get(k.lower())]
+        # notmuch reply names every address user.name; the From takes that address's own name.
+        mine = next((i for i in identities() if parseaddr(i)[1].lower() == parseaddr(rh.get("from", ""))[1].lower()), None)
+        if mine:
+            headers = with_header(headers, "From", mine)
         orig = one_message(msg_id)
         oh = orig["headers"]
         body = (f"\n\nOn {oh.get('Date', '')}, {oh.get('From', '')} wrote:\n" +

@@ -46,7 +46,7 @@ before(() => {
   assert.equal(run('age-keygen', ['-o', key]).status, 0);
   const recipient = run('age-keygen', ['-y', key]).stdout.trim();
   const plain = join(root, 'identities.toml');
-  writeFileSync(plain, `primary = "${address}"\nothers = ["a@example.org", "b@example.net"]\n`);
+  writeFileSync(plain, `primary = "${address}"\nothers = ["a@example.org", "b@example.net"]\n[names]\n"a@example.org" = "Shop Support"\n`);
   const enc = run('age', ['-a', '-r', recipient, '-o', join(src, '.chezmoitemplates/mail-identities.toml.age'), plain]);
   assert.equal(enc.status, 0, enc.stderr);
   // The keyed apply decrypts every age blob, so each other one is sealed to the scratch key as an empty TOML, a blob added later included.
@@ -101,6 +101,7 @@ test('a keyed apply writes all three configs, private, naming the identities', (
   const notmuch = readFileSync(join(keyed.home, '.config/notmuch/default/config'), 'utf8');
   assert.match(notmuch, /^primary_email=test@example\.com$/m);
   assert.match(notmuch, /^other_email=a@example\.org;b@example\.net$/m);
+  assert.match(notmuch, /^\[name\]\na@example\.org=Shop Support$/m);
 });
 
 test('neither apply changes the repo checkout', () => {
@@ -125,6 +126,8 @@ test('notmuch reads the rendered config', { skip: !has('notmuch') && 'notmuch is
   const r = run('notmuch', ['config', 'get', 'user.primary_email'], { env: { PATH: process.env.PATH, HOME: keyed.home, NOTMUCH_CONFIG: config } });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, `${address}\n`);
+  const named = run('notmuch', ['config', 'get', 'name.a@example.org'], { env: { PATH: process.env.PATH, HOME: keyed.home, NOTMUCH_CONFIG: config } });
+  assert.equal(named.stdout, 'Shop Support\n');
 });
 
 test('imapnotify@icloud starts with the session, waits for an unlocked agent, and stays off without its yaml', () => {

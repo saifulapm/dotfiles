@@ -76,6 +76,22 @@ test('mail draft reply goes from the alias the mail was sent to, and from the pr
   assert.match(readFileSync(other.json.data.path, 'utf8'), new RegExp(`^From: Me <${me}>\\n`));
 });
 
+test('an address with a name of its own goes out under that name, and the others keep the account name', (t) => {
+  const r = rig(t, { aliases: ['shop@x.test', 'alias2@x.test'] });
+  writeFileSync(r.env.NOTMUCH_CONFIG, readFileSync(r.env.NOTMUCH_CONFIG, 'utf8') + '[name]\nshop@x.test=Shop Support\n');
+  const fromShop = r.mail('draft', 'new', '--to', 'ann@people.test', '--from', 'shop@x.test');
+  assert.equal(fromShop.status, 0, fromShop.stdout);
+  assert.match(readFileSync(fromShop.json.data.path, 'utf8'), /^From: Shop Support <shop@x\.test>\n/);
+  r.deliver({ To: 'shop@x.test', Subject: 'to the shop', 'Message-ID': '<s1@x.test>' });
+  const reply = r.mail('draft', 'reply', 's1@x.test');
+  assert.equal(reply.status, 0, reply.stdout);
+  assert.match(readFileSync(reply.json.data.path, 'utf8'), /^From: Shop Support <shop@x\.test>\n/);
+  const fromAlias = r.mail('draft', 'new', '--to', 'ann@people.test', '--from', 'alias2@x.test');
+  assert.match(readFileSync(fromAlias.json.data.path, 'utf8'), /^From: Me <alias2@x\.test>\n/);
+  const fromPrimary = r.mail('draft', 'new', '--to', 'ann@people.test');
+  assert.match(readFileSync(fromPrimary.json.data.path, 'utf8'), new RegExp(`^From: Me <${me}>\\n`));
+});
+
 test('mail draft forward and replyall take the message id, and an unknown id is not found', (t) => {
   const r = rig(t);
   r.deliver({ Cc: 'cat@people.test', Subject: 'plans', 'Message-ID': '<p1@x.test>' });
