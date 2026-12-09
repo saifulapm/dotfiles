@@ -1,4 +1,4 @@
-// dots secrets on a fresh scratch machine: fake iCloud and Dropbox alias remotes, a test age key, GPG key, ssh blob and pass repo.
+// dots secrets on a fresh scratch machine: fake iCloud, Dropbox and bhootfm alias remotes, a test age key, GPG key, ssh blob and pass repo.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -23,7 +23,7 @@ const PASS = {
 
 let w;
 
-// iCloud holds dropbox.conf, the age key and the GPG export; Dropbox holds the ssh blob a seeding machine pushed; the pass repo is a local clone source.
+// iCloud holds dropbox.conf, bhootfm.conf, the age key and the GPG export; Dropbox holds the ssh blob a seeding machine pushed; the pass repo is a local clone source.
 async function world() {
   const root = scratch();
   const icloud = join(root, 'icloud');
@@ -31,6 +31,9 @@ async function world() {
   for (const d of ['rclone', 'chezmoi', 'GPG-Backup']) mkdirSync(join(icloud, d), { recursive: true });
   mkdirSync(dropbox);
   writeFileSync(join(icloud, 'rclone/dropbox.conf'), `[Dropbox]\ntype = alias\nremote = ${dropbox}\n`);
+  const bhootfm = join(root, 'bhootfm');
+  mkdirSync(bhootfm);
+  writeFileSync(join(icloud, 'rclone/bhootfm.conf'), `[bhootfm]\ntype = alias\nremote = ${bhootfm}\n`);
 
   const fixture = home(root, 'fixture', '');
   await must(fixture, 'age-keygen', ['-o', join(icloud, 'chezmoi/key.txt')]);
@@ -54,7 +57,7 @@ async function world() {
 
   const conf = `[iCloud]\ntype = alias\nremote = ${icloud}\n`;
   const m = { ...home(root, 'fresh', conf), DOTS_PASS_REPO: store.PASSWORD_STORE_DIR };
-  return { root, icloud, dropbox, fpr, conf, fixture, seed, m };
+  return { root, icloud, dropbox, bhootfm, fpr, conf, fixture, seed, m };
 }
 
 // Path, size, mtime and sha256 of every file under dir.
@@ -98,11 +101,11 @@ test('with no iCloud: remote it exits 1 and names rclone config as the next step
   assert.match(r.stdout + r.stderr, /rclone config/);
 });
 
-test('a fresh machine gets the Dropbox remote, age key, ~/.ssh, GPG key, pass store and gh tokens', async () => {
+test('a fresh machine gets the Dropbox and bhootfm remotes, age key, ~/.ssh, GPG key, pass store and gh tokens', async () => {
   assert.equal(first.code, 0, first.stdout + first.stderr);
   const { m } = w;
 
-  assert.equal(readFileSync(m.RCLONE_CONFIG, 'utf8'), `${w.conf}[Dropbox]\ntype = alias\nremote = ${w.dropbox}\n`);
+  assert.equal(readFileSync(m.RCLONE_CONFIG, 'utf8'), `${w.conf}[Dropbox]\ntype = alias\nremote = ${w.dropbox}\n[bhootfm]\ntype = alias\nremote = ${w.bhootfm}\n`);
 
   const key = join(m.XDG_CONFIG_HOME, 'chezmoi/key.txt');
   assert.equal(readFileSync(key, 'utf8'), readFileSync(join(w.icloud, 'chezmoi/key.txt'), 'utf8'));
@@ -178,6 +181,21 @@ for (const [what, extra] of [
     const r = await secrets(m);
     assert.equal(r.code, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /dropbox\.conf/);
+    assert.equal(readFileSync(m.RCLONE_CONFIG, 'utf8'), conf);
+  });
+}
+
+// A bhootfm.conf whose one section is named for another remote would replace that remote, Dropbox: or iCloud: itself.
+for (const other of ['Dropbox', 'iCloud']) {
+  test(`a bhootfm.conf holding a [${other}] section is refused and the rclone config left alone`, async () => {
+    const forged = join(w.root, `forged-bhootfm-${other}`);
+    mkdirSync(join(forged, 'rclone'), { recursive: true });
+    writeFileSync(join(forged, 'rclone/bhootfm.conf'), `[${other}]\ntype = alias\nremote = /etc\n`);
+    const conf = `[iCloud]\ntype = alias\nremote = ${forged}\n[Dropbox]\ntype = alias\nremote = ${w.dropbox}\n`;
+    const m = home(w.root, `forged-bhootfm-home-${other}`, conf);
+    const r = await secrets(m);
+    assert.equal(r.code, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /bhootfm\.conf is not a lone \[bhootfm\] section/);
     assert.equal(readFileSync(m.RCLONE_CONFIG, 'utf8'), conf);
   });
 }
