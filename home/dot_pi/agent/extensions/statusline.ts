@@ -85,7 +85,8 @@ export default function (pi: ExtensionAPI) {
 					if (cwd !== cachedCwd || Date.now() - checkedAt > DIRTY_TTL_MS) refresh(cwd);
 
 					let model = ctx.model?.name ?? ctx.model?.id ?? "?";
-					if ((ctx.model?.contextWindow ?? 0) >= 1_000_000) model += " (1M context)";
+					const window = ctx.model?.contextWindow ?? 0;
+					if (window >= 1_000_000) model += ` (${Math.floor(window / 1_000_000)}M context)`;
 
 					const pct = `${Math.round(ctx.getContextUsage()?.percent ?? 0)}%`;
 
