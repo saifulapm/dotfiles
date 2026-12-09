@@ -7,8 +7,8 @@
       "apiKey": "!pass show AI/subq/main | head -n 1",
       "models": [
         {
-          "id": "subq-savant-latest",
-          "name": "SubQ Savant",
+          "id": "subq-savant-1.4",
+          "name": "SubQ Savant 1.4",
           "reasoning": true,
           "input": ["text", "image"],
           "contextWindow": 4000000,
