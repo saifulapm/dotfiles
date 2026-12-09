@@ -1,0 +1,30 @@
+{
+  "providers": {
+    "subq": {
+      "name": "SubQ",
+      "baseUrl": "https://api.subq.ai/v1",
+      "api": "openai-completions",
+      "apiKey": "!pass show AI/subq/main | head -n 1",
+      "models": [
+        {
+          "id": "subq-savant-latest",
+          "name": "SubQ Savant",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "contextWindow": 4000000,
+          "maxTokens": 128000,
+          "thinkingLevelMap": {
+            "off": null,
+            "medium": "high",
+            "max": "max"
+          },
+          "compat": {
+            "supportsTemperature": false,
+            "supportsReasoningEffort": true,
+            "maxTokensField": "max_tokens"
+          }
+        }
+      ]
+    }
+  }
+}
