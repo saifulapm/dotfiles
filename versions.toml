@@ -13,14 +13,14 @@ sha256.x86_64 = "a02fe91d3304294048c681f010f1100856872a4e98ecf6927328e888d40a6ad
 
 [[pin]]
 name = "yt-dlp"
-version = "2026.11.23"
+version = "2026.12.06"
 repo = "yt-dlp/yt-dlp"
 install = "~/.local/bin/yt-dlp, replacing the rpm and v1's stale copy; Dekho's trailers run on it through mpv's ytdl hook"
 check = "yt-dlp --version"
 url.aarch64 = "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp_linux_aarch64"
 url.x86_64 = "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp_linux"
-sha256.aarch64 = "fb847a2e4a9ddc8cf5fcfb4bb7f42ba8969ecf72068def0278074f9d300bd13c"
-sha256.x86_64 = "249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d"
+sha256.aarch64 = "08f4e51c5b8ed97db1a9ee4b0a30d4865472223f8ebb8684dc343f726e2cac31"
+sha256.x86_64 = "babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046"
 
 [[pin]]
 name = "maple-mono"
@@ -69,13 +69,13 @@ sha256 = "7f59753f46b868a4f7fe1df46752648dc78d14be4f4ebdb181e3ea9cc9689e1c"
 
 [[pin]]
 name = "workflow"
-version = "d2f11446465eed8ca67acffa49f2bc51d09850d0"
+version = "179c29655c18b28131a61289dc0aedc613113091"
 repo = "saifulapm/workflow"
 track = "commit"
 install = "~/.local/bin/mem, ~/.local/bin/workflow and ~/.local/bin/hub, built with cargo"
 runs = "mem --version && workflow --version && hub --version"
 url = "https://github.com/saifulapm/workflow/archive/{version}.tar.gz"
-sha256 = "e154085a077372a10cd3a718c1f098dfdcac777151607c12086c49da99eb8e39"
+sha256 = "f3181394915550228ebec071337d1e70f350eadd2ea1c685866abe38fc1d1eef"
 
 [[pin]]
 name = "pxy"
@@ -188,11 +188,11 @@ sha256 = "90de5e641854fb27c21cbad4aca3f8cf954e4ab355c266051c23e4202788c70d"
 
 [[pin]]
 name = "cliairplay"
-version = "0.5.22"
+version = "0.5.23"
 repo = "music-assistant/airplay-cli"
 install = "~/.local/bin/cliairplay on the mini, the office HomePod's AirPlay 2 sender"
 url = "https://github.com/music-assistant/airplay-cli/releases/download/v{version}/cliairplay-linux-aarch64"
-sha256 = "9ba262dec4131b22a38b3ed9e0f996e05feb9f1e7dff18f596ea91b56cd37d83"
+sha256 = "8379d43be91e54aee2073a1a257341b5d34c4b696206520c4ff915839283f990"
 
 [[pin]]
 name = "scrcpy"
