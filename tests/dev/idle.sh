@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Idle steps at test times of 4, 5 and 6 s: dim, then lock, then monitors off; a window holding an idle inhibitor stops all three.
+# Idle steps at test times of 4, 5 and 6 s: dim, then lock, then monitors off; a window holding an idle inhibitor stops all three, until a lock, behind which the monitors still go off.
 {
 export DOTS_DEV_IDLE=on
 source "$(dirname "$0")/lib.sh"
@@ -96,6 +96,18 @@ echo "     after 10 s held: $(idle_state | jq -c '{dimmed, monitorsOff}')"
 check "with an inhibitor held, nothing dims in 10 s" idle_is '.dimmed | not'
 check "nothing locks" bash -c "! timeout 0.5 qs ipc call lock state | jq -e .locked >/dev/null"
 check "and the monitors stay on" idle_is ".monitorsOff == $before"
+
+# Behind the lock no one sees the screen, so the inhibitor no longer holds the monitors on: they go off the usual 1 s after the lock.
+niri msg action spawn -- dots-call lock lock
+until_ok 3000 locked
+t0=$(now_ms)
+until_ok 4000 idle_is ".monitorsOff > $before"
+off_at=$(since "$t0")
+check "locked with the inhibitor held, the monitors go off about 1 s after the lock (${off_at} s)" within "$off_at" 0.5 2.5
+timeout 0.5 qs ipc call idle times 240 300 360 >/dev/null
+wtype dots-test-pass
+wtype -k Return
+until_ok 3000 bash -c "! timeout 0.5 qs ipc call lock state | jq -e .locked >/dev/null"
 
 exit $((fails > 0))
 }

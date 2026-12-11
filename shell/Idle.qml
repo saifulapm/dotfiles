@@ -16,6 +16,11 @@ Scope {
     // How often a step asked niri to turn the monitors off, so a check can see the request.
     property int monitorsOff: 0
 
+    function powerOff() {
+        monitorsOff += 1;
+        Quickshell.execDetached(["niri", "msg", "action", "power-off-monitors"]);
+    }
+
     readonly property bool dimmed: monitors.item?.dimmed ?? false
     // The local hub rings a question here only while neither of v1's qshell flags it reads (workflow's hub/src/presence.rs) has stood 5 minutes; an agent's lease counts as locked, since no one is at the screen.
     readonly property string flags: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/qshell"
@@ -99,13 +104,24 @@ Scope {
             }
 
             IdleMonitor {
+                id: off
                 timeout: idle.times[2]
                 respectInhibitors: true
                 onIsIdleChanged: {
-                    if (!isIdle)
-                        return;
-                    idle.monitorsOff += 1;
-                    Quickshell.execDetached(["niri", "msg", "action", "power-off-monitors"]);
+                    if (isIdle && !lockedOff.isIdle)
+                        idle.powerOff();
+                }
+            }
+
+            // Behind the lock no one sees the screen, so an app's inhibitor (a video left playing) no longer holds the monitors on. Made at the lock, it keeps the usual gap from lock to off; the steps' own off and this one each stand aside for the other.
+            IdleMonitor {
+                id: lockedOff
+                enabled: idle.lock.secure
+                timeout: idle.times[2] - idle.times[1]
+                respectInhibitors: false
+                onIsIdleChanged: {
+                    if (isIdle && !off.isIdle)
+                        idle.powerOff();
                 }
             }
         }
