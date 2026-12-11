@@ -373,6 +373,20 @@ test("a notification replaces its own app's older one in the same stack, and no 
   assert.equal(stacked(h, { app: 'dl' }), null);
 });
 
+// A web app open in two tabs sends one reminder once per tab, milliseconds apart: one card, not two.
+test('a word-for-word copy within 2 s takes the older one\'s place; other words, buttons or files, or a later copy, do not', () => {
+  const said = { app: 'Chromium', stack: '', summary: 'Standup', body: 'in 5 minutes', files: [], actions: [{ identifier: 'default', text: 'Open' }] };
+  const h = [Object.assign({}, said, { key: 'k1', time: 10000 })];
+  assert.equal(stacked(h, Object.assign({}, said, { time: 10012 })), 'k1');
+  assert.equal(stacked(h, Object.assign({}, said, { time: 12000 })), 'k1');
+  assert.equal(stacked(h, Object.assign({}, said, { time: 12001 })), null);
+  assert.equal(stacked(h, Object.assign({}, said, { time: 10012, body: 'in 4 minutes' })), null);
+  assert.equal(stacked(h, Object.assign({}, said, { time: 10012, app: 'Firefox' })), null);
+  assert.equal(stacked(h, Object.assign({}, said, { time: 10012, actions: [{ identifier: 'default', text: 'Join' }] })), null);
+  // Every screenshot toast says the same words about a different file.
+  assert.equal(stacked(h, Object.assign({}, said, { time: 10012, files: ['file:///tmp/b.png'] })), null);
+});
+
 test('a stays pill sets the app\'s time, Default drops it, and h and l step along the pills and stop at the ends', () => {
   assert.deepEqual(setStays({}, 'Mail', 3000), { Mail: { stays: 3000 } });
   assert.deepEqual(setStays({ Mail: { stays: 3000, muted: true } }, 'Mail', -1), { Mail: { muted: true } });
