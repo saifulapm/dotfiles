@@ -87,8 +87,9 @@ Asahi on aarch64, and the desktop is niri + Quickshell rather than GNOME or KDE 
 that last one matters more often than people expect for anything touching
 Wayland, portals or the tray.
 
-`gh` cannot attach media. If a screenshot would help, save one and give the user
-the path to drag into the web form.
+If a screenshot or short recording would help, attach it: `gh issue create` and
+`gh issue comment` take `--attach './crash.png#What the screen shows'`, once per
+file (alt text after `#`; a video has none).
 
 ## Signing
 
