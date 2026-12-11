@@ -93,3 +93,18 @@ test('an emptied clipboard with no history offers nothing', async () => {
   assert.equal(await runEmptied(env), 0);
   assert.equal(existsSync(join(root, 'offered')), false);
 });
+
+// dots-pass clears a password after 45 s and the clipboard must then be empty, not hold the copy before it.
+test('an emptied clipboard whose last copy was sensitive stays empty, and the next plain copy ends that', async () => {
+  const { env, root } = emptied(false);
+  const sensitive = spawn(join(bin, 'dots-clip-store'), [], { env: { ...env, CLIPBOARD_STATE: 'sensitive' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  sensitive.stdin.end('hunter2');
+  assert.equal(await new Promise((resolve) => sensitive.on('close', resolve)), 0);
+  assert.equal(await runEmptied(env), 0);
+  assert.equal(existsSync(join(root, 'offered')), false);
+  const plain = spawn(join(bin, 'dots-clip-store'), [], { env: { ...env, CLIPBOARD_STATE: 'data' }, stdio: ['pipe', 'ignore', 'ignore'] });
+  plain.stdin.end('a plain copy');
+  assert.equal(await new Promise((resolve) => plain.on('close', resolve)), 0);
+  assert.equal(await runEmptied(env), 0);
+  assert.equal(readFileSync(join(root, 'offered'), 'utf8'), 'the newest clip');
+});

@@ -8,16 +8,21 @@ db=$dir/clips.db times=$dir/clip-times stamp=$dir/clip-pruned
 max=5000000
 clip() { cliphist -db-path "$db" "$@"; }
 newest() { [ ! -e "$db" ] || clip list | awk -F'\t' 'NR == 1 { print $1 }'; }
+# Set while the clipboard last held a password manager's clip, so its clear leaves the clipboard empty.
+secret=$dir/clip-sensitive
 
 # A password manager's clip (sensitive) never touches disk, and its wipe (clear) must not make cliphist delete the clip before it.
 case ${CLIPBOARD_STATE:-} in sensitive | clear)
   timeout 3 cat >/dev/null || true
+  mkdir -p -m 700 "$dir"
+  touch "$secret"
   exit 0
   ;;
 esac
 
-# A copy lives in the app it came from, so closing that app empties the clipboard (nil); the newest clip is offered again, unless something has been copied since (wl-paste exits 1 only on an empty clipboard). A sensitive clip is never in the history, so it is never offered back.
+# A copy lives in the app it came from, so closing that app empties the clipboard (nil); the newest clip is offered again, unless something has been copied since (wl-paste exits 1 only on an empty clipboard). A password's clear is meant to leave it empty, so after a sensitive clip nothing is offered.
 if [ "${CLIPBOARD_STATE:-}" = nil ]; then
+  [ ! -e "$secret" ] || exit 0
   id=$(newest)
   held=0
   timeout 1 wl-paste --list-types >/dev/null 2>&1 || held=$?
@@ -28,6 +33,7 @@ if [ "${CLIPBOARD_STATE:-}" = nil ]; then
 fi
 
 mkdir -p -m 700 "$dir"
+rm -f "$secret"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 # A bash variable drops NUL bytes, so the clip goes through a file; an owner that stalls with the pipe open would hold the watcher forever, so a read past 3 s drops the clip.
