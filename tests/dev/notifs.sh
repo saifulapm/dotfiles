@@ -43,9 +43,10 @@ timeout 0.5 qs ipc call notifs clear
 check "clear empties the history" eval 'notifs | jq -e ".count == 0" >/dev/null'
 
 # A web app open in two tabs sends one reminder once per tab, milliseconds apart.
-notify-send -a Tabs Standup 'in 5 minutes' &
+notify-send -a Tabs Standup 'in 5 minutes' 9>&- &
+first=$!
 notify-send -a Tabs Standup 'in 5 minutes'
-wait
+wait "$first"
 notify-send -a Tabs after-copies
 until_ok 2000 eval 'notifs | jq -e ".summaries[0] == \"after-copies\"" >/dev/null'
 check "the same words from one app twice at once are one entry" eval 'notifs | jq -e "[.summaries[] | select(. == \"Standup\")] | length == 1" >/dev/null'

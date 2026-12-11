@@ -85,9 +85,9 @@ export function raiseTarget(windows, entry) {
   return mine.length ? mine.reduce((a, b) => (at(b) > at(a) ? b : a)).id : null;
 }
 
-// The older entry a notification replaces: one from its app, by the exact name, in the same stack; or, with no stack, a word-for-word copy from 2 s or less before, as a web app open in two tabs sends one reminder per tab. Files count, since every screenshot toast says the same words about a different file.
+// The older entry a notification replaces: one from its app, by the exact name, in the same stack; or, with no stack, a word-for-word copy from 2 s or less before, as a web app open in two tabs sends one reminder per tab. Files and a Mail thread count, since every screenshot toast says the same words about a different file, and a click opens the thread.
 const same = (a, b) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
-const copyOf = (h, e) => h.app === e.app && h.summary === e.summary && h.body === e.body && same(h.files, e.files) && same(h.actions, e.actions) && Math.abs(e.time - h.time) <= 2000;
+const copyOf = (h, e) => h.app === e.app && h.summary === e.summary && h.body === e.body && (h.mailThread ?? '') === (e.mailThread ?? '') && same(h.files, e.files) && same(h.actions, e.actions) && Math.abs(e.time - h.time) <= 2000;
 export const stacked = (history, entry) => history.find((h) => (entry.stack ? h.app === entry.app && h.stack === entry.stack : copyOf(h, entry)))?.key ?? null;
 
 export const addEntry =(history, entry) => [entry].concat(history).slice(0, LIMIT);

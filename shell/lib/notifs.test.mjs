@@ -385,6 +385,8 @@ test('a word-for-word copy within 2 s takes the older one\'s place; other words,
   assert.equal(stacked(h, Object.assign({}, said, { time: 10012, actions: [{ identifier: 'default', text: 'Join' }] })), null);
   // Every screenshot toast says the same words about a different file.
   assert.equal(stacked(h, Object.assign({}, said, { time: 10012, files: ['file:///tmp/b.png'] })), null);
+  // A click on a Mail notification opens the thread it names.
+  assert.equal(stacked(h, Object.assign({}, said, { time: 10012, mailThread: '0000000000000abc' })), null);
 });
 
 test('a stays pill sets the app\'s time, Default drops it, and h and l step along the pills and stop at the ends', () => {
