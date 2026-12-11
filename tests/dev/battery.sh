@@ -44,6 +44,12 @@ check "at 9% discharging a notice says the battery is low ($(lows))" lows_is 1
 set_battery 8 false
 sleep 1
 check "at 8% it does not warn again ($(lows))" lows_is 1
+# A charger that flickers at a low charge must not bring the warning back each time it drops out.
+set_battery 8 true
+sleep 0.5
+set_battery 8 false
+sleep 1
+check "a charger plugged and pulled at 8% does not warn again ($(lows))" lows_is 1
 set_battery 20 false
 sleep 0.5
 set_battery 10 false
