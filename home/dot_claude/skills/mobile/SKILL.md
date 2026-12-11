@@ -45,15 +45,15 @@ Apps:
 
     x86sim --phone qa install App.app        # a simulator build, or a device build: .app, .ipa, .xcarchive
     x86sim --phone qa launch <bundle id>
-    x86sim --phone qa logs <bundle id>       # its os_log and its last crash, symbolicated
+    x86sim --phone qa logs <bundle id> --relaunch   # restarts it with its os_log recorded, then follows it; without --relaunch, its last crash only
 
-Build with xtool: `xtool dev build`, in the folder with `Package.swift` and `xtool.yml`, writes a device build to `xtool/<App>.app`, and `x86sim install` converts a device build for the simulator. A project with its own build script leaves the build in that script's work folder: PalmShop's `scripts/ios-linux.sh` leaves `~/.cache/palmshop/ios-linux/xtool/PalmShop.app`.
+Build with xtool: `xtool dev build`, in the folder with `Package.swift` and `xtool.yml`, writes a device build to `xtool/<App>.app`, and `x86sim install` converts a device build for the simulator. A project with its own build script lays out a work folder first: PalmShop's `scripts/ios-linux.sh` builds the Rust libraries and stages the package in `~/.cache/palmshop/ios-linux`, then installs on a cabled iPhone, and stops without one or without the store password. Once that folder exists, `PATH=~/Codes/palmshop/shell-ios/Linux/tools:$PATH xtool dev build` there rebuilds `xtool/PalmShop.app` from the repository's Swift in seconds, no phone needed.
 
 Drive the screen by reference:
 
     x86sim --phone qa snapshot                     # one element per line: @e12 button "General" id=... (x,y)
     x86sim --phone qa tap @e12                     # or icon:Settings, button:Allow, "label text"; answers with the next screen
-    x86sim --phone qa type 'text' --into @e5 --submit
+    x86sim --phone qa type 'text' --into @e5 --submit   # @e5 must be a text field; a search button that opens a search page takes a tap first
     x86sim --phone qa wait-for button:Shop --timeout 60
     x86sim --phone qa expect "Cart, empty"         # PASS, or FAIL with what is there instead
     x86sim --phone qa screenshot shot.png          # full resolution: 1206x2622 on an iPhone 18 Pro
