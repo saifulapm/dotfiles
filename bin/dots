@@ -62,7 +62,9 @@ reload_foot() {
   for foot in $(session_pids foot); do
     for child in $(pgrep -P "$foot"); do
       pts=$(readlink "/proc/$child/fd/0" 2>/dev/null) || continue
-      [[ $pts == /dev/pts/* ]] && cat "$1/foot.osc" >"$pts"
+      [[ $pts == /dev/pts/* ]] || continue
+      # A pty that will not take the write (gone, or not the user's) must not stop the rest of the terminals.
+      cat "$1/foot.osc" 2>/dev/null >"$pts" || true
     done
   done
 }
