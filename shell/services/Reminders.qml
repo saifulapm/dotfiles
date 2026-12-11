@@ -107,7 +107,7 @@ Scope {
         }
         onExited: code => {
             reminders.roundResult = R.roundPulled(code, roundOut.text) ? "pulled" : "failed";
-            storeFile.reload();
+            storeFile.read();
         }
     }
 
@@ -171,14 +171,12 @@ Scope {
         onExited: storeFile.path = reminders.path
     }
 
-    FileView {
+    Root.Watched {
         id: storeFile
         // A ring is marked on disk before its notification runs.
         blockWrites: true
         atomicWrites: true
-        watchChanges: true
         printErrors: false
-        onFileChanged: reload()
         onLoaded: {
             const own = text() === reminders.written && reminders.ready && !reminders.storeBroken;
             if (!own) {
@@ -205,13 +203,11 @@ Scope {
         }
     }
 
-    FileView {
+    Root.Watched {
         id: oldFile
         path: reminders.oldPath
         printErrors: false
         // A file fixed by hand is read again at once.
-        watchChanges: true
-        onFileChanged: reload()
         onLoaded: {
             const r = R.readReminders(text());
             reminders.oldBroken = r.broken;

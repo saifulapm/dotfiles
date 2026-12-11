@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../lib/questions.mjs" as Q
+import ".." as Root
 
 // The local hub rewrites its question file whole on every change, so watching it is enough; nothing here polls.
 Scope {
@@ -82,11 +83,9 @@ Scope {
         }
     }
 
-    FileView {
+    Root.Watched {
         path: Quickshell.env("DOTS_HUB_QUESTIONS") || Quickshell.env("XDG_RUNTIME_DIR") + "/hub-questions.json"
-        watchChanges: true
         printErrors: false
-        onFileChanged: reload()
         onLoaded: questions.load(text())
         onLoadFailed: questions.load("")
     }

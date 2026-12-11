@@ -3,6 +3,7 @@ import Quickshell.Io
 import QtQuick
 import "../lib/goals.mjs" as G
 import "../lib/notes.mjs" as N
+import ".." as Root
 
 // The goals store; it loads with the shell, so the margin shows the active goal without the Goals window.
 Scope {
@@ -60,11 +61,9 @@ Scope {
         onExited: storeFile.path = goals.path
     }
 
-    FileView {
+    Root.Watched {
         id: storeFile
-        watchChanges: true
         printErrors: false
-        onFileChanged: reload()
         onLoaded: {
             if (text() === goals.written && goals.ready && !goals.broken)
                 return;

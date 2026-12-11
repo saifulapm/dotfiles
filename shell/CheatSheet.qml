@@ -164,10 +164,8 @@ Item {
     Component.onCompleted: Root.State.loaded.push("cheatsheet")
 
     // The nested session sets DOTS_NIRI_BINDS to the repo's binds, so it never reads the live ones.
-    FileView {
+    Root.Watched {
         path: Quickshell.env("DOTS_NIRI_BINDS") || (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/niri/binds.kdl"
-        watchChanges: true
-        onFileChanged: reload()
         onLoaded: {
             sheet.rows = Lib.parseBinds(text()).concat(Lib.IN_SURFACES, Lib.TOUCHPAD);
             sheet.bindsRead = true;

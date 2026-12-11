@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../lib/control-system.mjs" as Lib
+import ".." as Root
 
 // What the last dots sync round left in sync.json; Control's Route reads it, and a unit that starts to fail is told once.
 Scope {
@@ -17,11 +18,9 @@ Scope {
         onExited: statusFile.path = sync.dir + "/sync.json"
     }
 
-    FileView {
+    Root.Watched {
         id: statusFile
-        watchChanges: true
         printErrors: false
-        onFileChanged: reload()
         onLoaded: {
             const units = Lib.parseSync(text());
             // With the margins gone a failed round would show only in Control's Route, so it says so once.

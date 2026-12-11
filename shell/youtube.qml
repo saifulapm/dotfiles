@@ -12,6 +12,7 @@ import "lib/youtube-queue.mjs" as Q
 import "lib/youtube-playlists.mjs" as P
 import "lib/youtube-get.mjs" as G
 import "lib/click.mjs" as C
+import "." as Root
 
 // The YouTube App: its own qs process started by bin/dots-youtube, one window in the shell's theme with a sidebar of views beside their list; the process ends with its window.
 ShellRoot {
@@ -637,11 +638,9 @@ ShellRoot {
     })
 
     // dots-youtube-get renames each write over the index, and the watch follows the path.
-    FileView {
+    Root.Watched {
         path: app.indexPath
-        watchChanges: true
         printErrors: false
-        onFileChanged: reload()
         onLoaded: app.downloads = G.index(text())
         onLoadFailed: app.downloads = G.index("")
     }

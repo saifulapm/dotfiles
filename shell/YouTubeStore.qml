@@ -4,6 +4,7 @@ import QtQuick
 import "lib/notes.mjs" as N
 import "lib/picker.mjs" as Pk
 import "lib/youtube-playlists.mjs" as P
+import "." as Root
 
 // The YouTube App's Playlists store, XDG_DATA_HOME/dots/youtube/<machine>.json, named per machine as the notes store is so dots sync can merge it.
 Scope {
@@ -136,12 +137,10 @@ Scope {
         onExited: storeFile.path = store.dir + "/" + store.machine + ".json"
     }
 
-    FileView {
+    Root.Watched {
         id: storeFile
         printErrors: false
         // dots sync swaps a new file in, so the store follows it without a restart.
-        watchChanges: true
-        onFileChanged: reload()
         onLoaded: {
             if (text() === store.written && store.ready && !store.broken)
                 return;

@@ -272,10 +272,8 @@ ShellRoot {
     // The colorscheme list is read with the shell, so the launcher's c mode does not wait on it.
     property var themeList: []
 
-    FileView {
+    Root.Watched {
         path: themeService.dir + "/theme-out/themes.json"
-        watchChanges: true
-        onFileChanged: reload()
         onLoaded: {
             try {
                 root.themeList = LauncherLib.schemeList(JSON.parse(text()));

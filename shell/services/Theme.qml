@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../lib/theme.mjs" as T
+import ".." as Root
 
 // Both files are watched, so a theme switch needs no restart.
 Scope {
@@ -16,18 +17,14 @@ Scope {
     property var tokens: null
     readonly property var color: tokens ? tokens.color : ({})
 
-    FileView {
+    Root.Watched {
         id: nameFile
         path: dir + "/theme"
-        watchChanges: true
-        onFileChanged: reload()
     }
 
-    FileView {
+    Root.Watched {
         id: tokensFile
         path: dir + "/theme-out/shell.json"
-        watchChanges: true
-        onFileChanged: reload()
         onLoaded: {
             try {
                 tokens = T.checkTokens(JSON.parse(text()));
@@ -38,12 +35,10 @@ Scope {
     }
 
     // The file exists before the shell starts, so its first load is the state at start, never news.
-    FileView {
+    Root.Watched {
         id: noticeFile
         property bool armed: false
         path: dir + "/theme-out/notice"
-        watchChanges: true
-        onFileChanged: reload()
         onLoaded: {
             const text = noticeFile.text().trim();
             if (armed && text)

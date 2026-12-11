@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../lib/notes.mjs" as N
+import ".." as Root
 
 // The notes store; it loads with the shell, so a capture never waits on the Notes window.
 Scope {
@@ -139,11 +140,9 @@ Scope {
         onExited: storeFile.path = notes.path
     }
 
-    FileView {
+    Root.Watched {
         id: storeFile
-        watchChanges: true
         printErrors: false
-        onFileChanged: reload()
         onLoaded: {
             if (text() === notes.written && notes.ready && !notes.broken)
                 return;
