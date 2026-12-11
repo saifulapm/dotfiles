@@ -16,6 +16,17 @@ case ${CLIPBOARD_STATE:-} in sensitive | clear)
   ;;
 esac
 
+# A copy lives in the app it came from, so closing that app empties the clipboard (nil); the newest clip is offered again, unless something has been copied since (wl-paste exits 1 only on an empty clipboard). A sensitive clip is never in the history, so it is never offered back.
+if [ "${CLIPBOARD_STATE:-}" = nil ]; then
+  id=$(newest)
+  held=0
+  timeout 1 wl-paste --list-types >/dev/null 2>&1 || held=$?
+  if [ -n "$id" ] && [ "$held" -eq 1 ]; then
+    clip decode "$id" | wl-copy
+  fi
+  exit 0
+fi
+
 mkdir -p -m 700 "$dir"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
