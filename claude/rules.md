@@ -4,6 +4,8 @@
 - Write the minimum code that solves the problem: no speculative abstractions, configurability, or handling for cases that can't happen.
 - Change surgically: every changed line traces to the request; match existing style; remove only orphans your own change created.
 - Turn tasks into verifiable goals (a reproducing test, a concrete check) and loop until they pass.
+- Send a test run's whole output to a log file and read the file; never pipe a test run through grep, head or tail, which hides failures and the exit code.
+- Never rerun a passing test just to confirm it passed. A new test names the breakage it catches and fails without the fix.
 - When unsure about a library, API, or tool, fetch current docs with the Context7 CLI instead of guessing or web-searching:
   `npx ctx7@latest library <name> "<query>"`, then `npx ctx7@latest docs <libraryId> "<query>"`.
   Exception: for Shopify (themes, apps, anything on shopify.dev) use the Shopify CLI, never ctx7:
