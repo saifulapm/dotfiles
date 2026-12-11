@@ -55,10 +55,11 @@ export function wifiOrder(nets) {
   return nets.map((n, i) => i).sort((a, b) => wifiRank(nets[a]) - wifiRank(nets[b]) || nets[b].signalStrength - nets[a].signalStrength);
 }
 
-// A Wi-Fi page row as board 4 draws it: a signal glyph by strength, what it is, and a check when joined or a lock when it asks a password.
+// A Wi-Fi page row as board 4 draws it: a signal glyph by strength, what it is, and a check when joined or a lock when it asks a password. A joined network whose sign-in page holds the internet back says so.
 export function wifiLook(net) {
   const pct = Math.round(net.signalStrength * 100);
   const glyph = String.fromCodePoint(pct >= 75 ? 0xf0928 : pct >= 50 ? 0xf0925 : pct >= 25 ? 0xf0922 : 0xf091f);
+  if (net.connected && net.portal) return { glyph, sub: 'Sign in needed · ↵ opens the page', mark: String.fromCodePoint(0xf012c), markTone: 'accent' };
   if (net.connected) return { glyph, sub: `Connected · ${pct}%`, mark: String.fromCodePoint(0xf012c), markTone: 'accent' };
   if (net.known) return { glyph, sub: 'Saved', mark: '', markTone: 'muted' };
   if (net.secured) return { glyph, sub: 'Secured', mark: String.fromCodePoint(0xf033e), markTone: 'muted' };
@@ -67,5 +68,5 @@ export function wifiLook(net) {
 
 // A network names itself, so its SSID draws as one plain line, as a Bluetooth name does.
 export function wifiRow(net) {
-  return { title: line((net.name || '').replace(CONTROL, ' ').replace(BIDI, '')), detail: net.connected ? 'connected' : net.known ? 'known' : Math.round(net.signalStrength * 100) + '%' };
+  return { title: line((net.name || '').replace(CONTROL, ' ').replace(BIDI, '')), detail: net.connected ? (net.portal ? 'sign in' : 'connected') : net.known ? 'known' : Math.round(net.signalStrength * 100) + '%' };
 }

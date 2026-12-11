@@ -71,6 +71,10 @@ test('Wi-Fi power save is off only where the device tree names an Apple machine,
   assert.ok(script.indexOf('systemd-detect-virt -q --container') < install, 'a container stops before the Wi-Fi file');
 });
 
+test("NetworkManager's connectivity check comes from Fedora's own package, so Control can see a sign-in page", () => {
+  assert.match(read('packages.toml'), /^name = "NetworkManager-config-connectivity-fedora"$/m);
+});
+
 test("v1's 200M journald cap is removed on every machine, a container included", () => {
   const script = read('home/.chezmoiscripts/run_onchange_after_42-tunings.sh.tmpl');
   const cap = script.indexOf("grep -lx 'SystemMaxUse=200M' /etc/systemd/journald.conf.d/*.conf");

@@ -639,6 +639,11 @@ arch = "all"
 why = "nmtui, for Wi-Fi from a text console when the desktop is down"
 
 [[package]]
+name = "NetworkManager-config-connectivity-fedora"
+arch = "all"
+why = "turns on NetworkManager's check against Fedora's page, so Control's Wi-Fi row can say a sign-in page holds the internet back"
+
+[[package]]
 name = "git-lfs"
 arch = "all"
 why = "clones repos that keep large files in Git LFS"

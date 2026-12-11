@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Control's Wi-Fi page lists a fake NetworkManager's networks; Enter joins an open and a known network with no password, and a new secured one through a masked password field in its row that takes a paste.
 {
+# xdg-open records what Enter opens, so a sign-in page never reaches a real browser.
+fake=$(mktemp -d)
+opened=$fake/opened
+cat >"$fake/xdg-open" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>"$opened"
+EOF
+chmod +x "$fake/xdg-open"
+PATH=$fake:$PATH
 source "$(dirname "$0")/lib.sh"
 
 control_state() { timeout 0.5 qs ipc call control state 2>/dev/null; }
@@ -33,7 +42,7 @@ last_psk_is() { [ "$(last_psk)" = "s \"$1\"" ]; }
 
 DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS "$repo/bin/dev-fake-networkmanager" 9>&- &
 fake_pid=$!
-cleanup() { kill "$fake_pid" 2>/dev/null; }
+cleanup() { kill "$fake_pid" 2>/dev/null; rm -rf "$fake"; }
 fake_up() { bus status org.freedesktop.NetworkManager >/dev/null 2>&1; }
 until_ok 5000 fake_up
 check "the NetworkManager double owns its name on the nested bus" fake_up
@@ -181,6 +190,19 @@ check "and the double recorded that PSK" last_psk_is dots-secret-1
 check "and the line closes" no_line
 check "the joined row reads Connected with its signal and a check ($(control_state | jq -c .detailsDrawn))" state_is '.detailsDrawn[0] == "Connected · 40%"'
 check "the shell's journal holds neither typed password" journal_clean
+
+# NetworkManager's check finds a sign-in page: the joined row says so, and Enter opens the page and stays joined.
+connectivity() { bus set-property org.freedesktop.NetworkManager "$nm" org.freedesktop.NetworkManager Connectivity u "$1"; }
+connectivity 2
+until_ok 3000 detail_is "Dots Secured" "sign in"
+check "behind a sign-in page the joined row reads Sign in needed ($(control_state | jq -c .detailsDrawn))" state_is '.detailsDrawn[0] == "Sign in needed · ↵ opens the page"'
+enter_on "Dots Secured"
+until_ok 3000 test -s "$opened"
+check "Enter on it opens Fedora's check page, where the sign-in page shows ($(cat "$opened" 2>/dev/null))" grep -qx 'http://fedoraproject.org/static/hotspot.txt' "$opened"
+check "and it stays joined" detail_is "Dots Secured" "sign in"
+connectivity 4
+until_ok 3000 detail_is "Dots Secured" connected
+check "once signed in the row reads connected again" detail_is "Dots Secured" connected
 
 exit $((fails > 0))
 }

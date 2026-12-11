@@ -102,6 +102,15 @@ test('a Wi-Fi page row reads as board 4 draws it: glyph by signal, what it is, a
   assert.equal(wifiLook({ connected: false, known: false, secured: false, signalStrength: 0.1 }).sub, 'Open');
 });
 
+test('a joined network behind a sign-in page says so, and Enter opens the page instead of leaving', () => {
+  const portal = { name: 'cafe', connected: true, known: true, secured: false, signalStrength: 0.5, portal: true };
+  assert.deepEqual(wifiRow(portal), { title: 'cafe', detail: 'sign in' });
+  const look = wifiLook(portal);
+  assert.equal(look.sub, 'Sign in needed · ↵ opens the page');
+  assert.equal(wifiRow({ ...portal, connected: false }).detail, 'known');
+  assert.equal(wifiLook({ ...portal, connected: false }).sub, 'Saved');
+});
+
 test('a Bluetooth page row: a glyph by kind, Connected with its battery, and a check while connected', () => {
   const pods = btLook({ icon: 'audio-headset', connected: true, paired: true, battery: 0.8, batteryAvailable: true });
   assert.equal(pods.glyph, String.fromCodePoint(0xf02cb));

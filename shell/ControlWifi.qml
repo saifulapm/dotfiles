@@ -20,13 +20,22 @@ Item {
                     known: n.known,
                     signalStrength: n.signalStrength
                 }))).map(i => all[i])
+    // NetworkManager fetches its check page and finds a sign-in page in its place (a hotel's or a cafe's); the check is Fedora's, from NetworkManager-config-connectivity-fedora.
+    readonly property bool portal: Networking.connectivity === NetworkConnectivity.Portal
+    // Plain http, so the sign-in page can take its place.
+    readonly property string signIn: "http://fedoraproject.org/static/hotspot.txt"
     // Each row's text, and its look on the page: the signal glyph, what it is and its mark.
-    readonly property var rows: networks.map(n => Object.assign(Lib.wifiRow(n), Lib.wifiLook({
-                    connected: n.connected,
-                    known: n.known,
-                    secured: n.security !== WifiSecurityType.Open,
-                    signalStrength: n.signalStrength
-                })))
+    readonly property var rows: networks.map(n => {
+        const net = {
+            name: n.name,
+            connected: n.connected,
+            known: n.known,
+            secured: n.security !== WifiSecurityType.Open,
+            signalStrength: n.signalStrength,
+            portal: portal
+        };
+        return Object.assign(Lib.wifiRow(net), Lib.wifiLook(net));
+    })
 
     // Quickshell lists a network that is not saved only while its device scans, so the section scans while it is drawn and never while idle.
     function scan() {
@@ -111,7 +120,9 @@ Item {
             return false;
         picked = network;
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            if (network.connected)
+            if (network.connected && portal)
+                Quickshell.execDetached(["xdg-open", signIn]);
+            else if (network.connected)
                 network.disconnect();
             else {
                 pending = network;
