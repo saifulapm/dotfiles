@@ -12,6 +12,8 @@ test('a shell started with DOTS_IDLE=off waits a day before it dims, and any oth
   const off = startTimes('off');
   assert.ok(validTimes(off));
   assert.ok(off[0] >= 86400);
+  // Behind a lock the monitors go off this long after it, whatever inhibits idle, so a nested check that locks keeps its output too.
+  assert.ok(off[2] - off[1] >= 86400);
 });
 
 test('times must be whole seconds that rise step by step', () => {
