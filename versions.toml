@@ -305,6 +305,16 @@ version = "11.69.1"
 latest = "github"
 repo = "doronz88/pymobiledevice3"
 
+# x86sim runs Apple's iPhone simulators on x86_64 Linux, so the NUC alone gets it; ios is the iOS runtime build its devices boot. Its hub offers an Update button that renames a newer release over this pinned AppImage, so the version moves here, by hand, and the button stays unpressed.
+[[toolchain]]
+name = "x86sim"
+version = "0.12.8"
+latest = "github"
+repo = "x86sim/x86sim"
+ios = "24B8117"
+url.x86_64 = "https://github.com/x86sim/x86sim/releases/download/v{version}/x86sim-{version}-x86_64.AppImage"
+sha256.x86_64 = "d1ee66be7da474227a14afb88a77461f28aa040d65aadba1266ac3da1b15e7fa"
+
 [[pin]]
 name = "wlvncc"
 version = "cc0abf87c37920540f2439a556e6a480c28f8f46"

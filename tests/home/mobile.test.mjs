@@ -64,7 +64,7 @@ function zip(dir, name, files) {
 }
 
 // A source dir with lib.sh and a versions.toml whose toolchain downloads are local zips, plus a home with a rustup that logs.
-function world({ tools = '15859902', badSha = false } = {}) {
+function world({ tools = '15859902', badSha = false, x86simBadSha = false } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'dots-mobile-')));
   const [src, home, files] = ['src', 'home', 'files'].map((d) => join(root, d));
   mkdirSync(join(src, 'home/.chezmoitemplates'), { recursive: true });
@@ -76,6 +76,7 @@ function world({ tools = '15859902', badSha = false } = {}) {
   writeFileSync(join(root, 'bin/uv'), UV, { mode: 0o755 });
   mkdirSync(files);
   for (const arch of ['aarch64', 'x86_64']) writeFileSync(join(files, `xtool-${arch}.AppImage`), `#!/bin/sh\necho "xtool for ${arch}: $*"\nswift --version\n`);
+  writeFileSync(join(files, 'x86sim-x86_64.AppImage'), '#!/bin/sh\necho "x86sim $*"\n');
   const swiftDir = mkdtempSync(join(files, 'swift-'));
   mkdirSync(join(swiftDir, 'swift-6.4.3-RELEASE-fedora41/usr/bin'), { recursive: true });
   writeFileSync(join(swiftDir, 'swift-6.4.3-RELEASE-fedora41/usr/bin/swift'), '#!/bin/sh\n[ -n "$XTOOL_SWIFT_BROKEN" ] && { echo "error while loading shared libraries" >&2; exit 127; }\necho "Swift version 6.4.3"\n', { mode: 0o755 });
@@ -158,6 +159,13 @@ sha256.x86_64 = "${sha(join(files, 'xtool-x86_64.AppImage'))}"
 [[toolchain]]
 name = "pymobiledevice3"
 version = "11.69.1"
+
+[[toolchain]]
+name = "x86sim"
+version = "0.12.8"
+ios = "24B8117"
+url.x86_64 = "file://${files}/x86sim-x86_64.AppImage"
+sha256.x86_64 = "${x86simBadSha ? '0'.repeat(64) : sha(join(files, 'x86sim-x86_64.AppImage'))}"
 `);
   return { root, src, home, files };
 }
@@ -193,13 +201,15 @@ test('a fresh machine gets the command-line tools, the SDK packages, Gradle, rus
 
 // run_onchange reruns the script whenever any toolchain line changes, so what is in place must not be fetched or installed again.
 test('a second run downloads nothing and asks sdkmanager, swiftly and uv for nothing', () => {
-  const w = world();
-  assert.equal(run(w).status, 0);
-  rmSync(w.files, { recursive: true });
-  rmSync(join(w.home, 'calls.log'));
-  const r = run(w);
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(calls(w), ['rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios']);
+  for (const arch of ['arm64', 'amd64']) {
+    const w = world();
+    assert.equal(run(w, arch).status, 0);
+    rmSync(w.files, { recursive: true });
+    rmSync(join(w.home, 'calls.log'));
+    const r = run(w, arch);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(calls(w), ['rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios'], arch);
+  }
 });
 
 test('a newer command-line tools pin replaces the installed tools', () => {
@@ -353,4 +363,48 @@ test('the Macs get no emulator, system image or AVD', () => {
   assert.equal(run(w, 'arm64').status, 0);
   assert.equal(calls(w).some((c) => /emulator|system-images|avdmanager/.test(c)), false);
   assert.equal(existsSync(join(w.home, '.android/avd')), false);
+});
+
+// x86sim runs Apple's iPhone simulators by translating arm64 to x86_64, so only the NUC gets it. An AppImage needs FUSE, which a container has none of, so the script never runs it.
+test('x86_64 gets x86sim\'s AppImage, linked as ~/.local/bin/x86sim', () => {
+  const w = world();
+  const r = run(w, 'amd64');
+  assert.equal(r.status, 0, r.stderr);
+  const appimage = join(w.home, '.local/opt/x86sim-0.12.8/x86sim');
+  assert.equal(statSync(appimage).mode & 0o777, 0o755);
+  assert.equal(readlinkSync(join(w.home, '.local/bin/x86sim')), appimage);
+  assert.equal(spawnSync(join(w.home, '.local/bin/x86sim'), ['check'], { encoding: 'utf8' }).stdout, 'x86sim check\n');
+  assert.match(r.stdout, /^dots: mobile: x86sim 0\.12\.8$/m);
+});
+
+test('an x86sim AppImage with the wrong sha256 stops the script and installs nothing', () => {
+  const w = world({ x86simBadSha: true });
+  const r = run(w, 'amd64');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /dots: mobile: sha256 of .*x86sim-x86_64\.AppImage is not 0{64}/);
+  assert.equal(existsSync(join(w.home, '.local/opt/x86sim-0.12.8')), false);
+});
+
+test('the Macs get no x86sim and are told no x86sim step', () => {
+  const w = world();
+  const r = run(w, 'arm64');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(w.home, '.local/opt/x86sim-0.12.8')), false);
+  assert.equal(existsSync(join(w.home, '.local/bin/x86sim')), false);
+  assert.doesNotMatch(r.stdout, /x86sim/);
+});
+
+// Apple's simulator parts come out of the same Xcode .xip as xtool's SDK, and the iOS runtime is an 8 GB download from Apple, so the script names both steps and takes neither.
+test('an x86_64 machine without Apple\'s simulator parts or the iOS runtime is told the next step for each, and one with both is told nothing', () => {
+  const w = world();
+  const r = run(w, 'amd64');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^dots: mobile: x86sim has no Apple simulator parts yet\. Next: x86sim ctl xip applesim <Xcode 27\.1's \.xip>$/m);
+  assert.match(r.stdout, /^dots: mobile: x86sim has no iOS runtime yet\. Next: x86sim runtime fetch 24B8117, then x86sim aot update$/m);
+  const data = join(w.home, '.local/share/x86sim');
+  mkdirSync(join(data, 'applesim'), { recursive: true });
+  mkdirSync(join(data, 'runtimes/ios-27.2-24B8117-arm64'), { recursive: true });
+  const again = run(w, 'amd64');
+  assert.equal(again.status, 0, again.stderr);
+  assert.doesNotMatch(again.stdout, /simulator parts|iOS runtime/);
 });

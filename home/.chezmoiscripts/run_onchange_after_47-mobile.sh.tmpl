@@ -40,6 +40,13 @@ xtool_swift_version={{ $xtoolSwift.version | quote }}
 xtool_swift_url={{ index $xtoolSwift.url $arch | replace "{version}" $xtoolSwift.version | quote }}
 xtool_swift_sha256={{ index $xtoolSwift.sha256 $arch | quote }}
 pymobiledevice3_version={{ $pymobiledevice3.version | quote }}
+{{- if eq .chezmoi.arch "amd64" }}
+{{- $x86sim := index $t "x86sim" }}
+x86sim_version={{ $x86sim.version | quote }}
+x86sim_url={{ $x86sim.url.x86_64 | replace "{version}" $x86sim.version | quote }}
+x86sim_sha256={{ $x86sim.sha256.x86_64 | quote }}
+x86sim_ios={{ $x86sim.ios | quote }}
+{{- end }}
 
 # On disk, not in /tmp: /tmp is a small tmpfs on the Macs and the NDK does not fit.
 mkdir -p "$HOME/.cache"
@@ -159,6 +166,23 @@ if ! uv tool list 2>/dev/null | grep -qxF "pymobiledevice3 v$pymobiledevice3_ver
   log "mobile: pymobiledevice3 $pymobiledevice3_version"
 fi
 
+{{ if eq .chezmoi.arch "amd64" -}}
+# x86sim runs Apple's iPhone simulators on x86_64 Linux, translating their arm64 code, so the Macs get none. Like xtool it is an AppImage that needs FUSE to start, so the folder it sits in names its version.
+x86sim=$HOME/.local/opt/x86sim-$x86sim_version/x86sim
+if [[ ! -x $x86sim ]]; then
+  file=$(fetch "$x86sim_url" "$x86sim_sha256")
+  install -D -m 0755 "$file" "$x86sim"
+  log "mobile: x86sim $x86sim_version"
+fi
+ln -sfn "$x86sim" "$HOME/.local/bin/x86sim"
+
+{{ end -}}
 # Apple hands the .xip only to a signed-in browser, and a sign-in makes a certificate on the Apple team, so both steps are named and neither is taken.
 [[ -d $HOME/.config/xtool/darwin.xtoolsdk ]] || log "mobile: no iPhone SDK yet. Next: download Xcode $xcode_version's .xip from developer.apple.com/download/all, then xtool sdk install <the .xip>"
 [[ -e $HOME/.config/xtool/data/XTLAuthToken ]] || log "mobile: xtool is not signed in. Next: xtool auth login"
+{{- if eq .chezmoi.arch "amd64" }}
+# The simulator parts come out of the same .xip as xtool's SDK, and iOS is an 8 GB download from Apple, so both steps are named and neither is taken.
+x86sim_data=${XDG_DATA_HOME:-$HOME/.local/share}/x86sim
+[[ -d $x86sim_data/applesim ]] || log "mobile: x86sim has no Apple simulator parts yet. Next: x86sim ctl xip applesim <Xcode $xcode_version's .xip>"
+compgen -G "$x86sim_data/runtimes/ios-*-$x86sim_ios-arm64" >/dev/null || log "mobile: x86sim has no iOS runtime yet. Next: x86sim runtime fetch $x86sim_ios, then x86sim aot update"
+{{- end }}
