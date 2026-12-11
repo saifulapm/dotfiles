@@ -41,11 +41,13 @@ test('systemd-oomd runs on every machine, a container included, and swap is left
 });
 
 test('oomd closes a user app only after 95% pressure held 60 s, and never a system service', () => {
+  // Fedora's user slice.d default makes every user slice a kill candidate, session.slice's niri and pipewire included; app.slice is the only one left.
+  assert.equal(read('home/dot_config/systemd/user/slice.d/50-oomd-patient.conf').replace(/^#.*\n/gm, ''), '[Slice]\nManagedOOMMemoryPressure=auto\n');
   assert.equal(
-    read('home/dot_config/systemd/user/slice.d/50-oomd-patient.conf').replace(/^#.*\n/gm, ''),
+    read('home/dot_config/systemd/user/app.slice.d/60-oomd-patient.conf').replace(/^#.*\n/gm, ''),
     '[Slice]\nManagedOOMMemoryPressure=kill\nManagedOOMMemoryPressureLimit=95%\nManagedOOMMemoryPressureDurationSec=60s\n',
   );
-  assert.doesNotMatch(read('home/.chezmoiremove'), /50-oomd-patient/);
+  assert.doesNotMatch(read('home/.chezmoiremove'), /oomd-patient/);
   assert.equal(read('system/systemd/system.slice.d/50-dots-oomd.conf').replace(/^#.*\n/gm, ''), '[Slice]\nManagedOOMMemoryPressure=auto\n');
   const script = read('home/.chezmoiscripts/run_onchange_after_41-memory.sh.tmpl');
   assert.match(script, /root install -D -m 0644 "\$system\/systemd\/system\.slice\.d\/50-dots-oomd\.conf" \/etc\/systemd\/system\/system\.slice\.d\/50-dots-oomd\.conf/);
