@@ -137,7 +137,47 @@ function validRules(rules) {
   return kept;
 }
 
-export const storeText = (store) => JSON.stringify({ dnd: store.dnd, rules: store.rules, history: store.history });
+// A one-time code counts only near a word saying it is one, since by shape alone it is also an order number, a port or a year; after omarchy's Detect.codes.
+const CODE_WORDS = /\b(code|otp|one[\s-]?time|verification|verify|passcode|pin|2fa|two[\s-]factor|security key|confirm(?:ation)?)\b/gi;
+const CODE_SHAPE = /(?:^|[^\w-])((?:[A-Za-z]-)?\d{2,4}[\s-]\d{2,5}|(?:[A-Za-z]-)?\d{4,8})(?![\w-])/g;
+const CODE_ALNUM = /(?:^|[^\w-])([A-Z0-9]{5,8})(?![\w-])/g;
+// "Claude Code", "VS Code": a capitalised word before a capitalised Code names a product, not a code.
+function product(text, at, word) {
+  if (word !== 'Code') return false;
+  const before = text.slice(Math.max(0, at - 20), at).match(/([A-Za-z][\w.]*)\s+$/);
+  return !!before && /^([A-Z][a-z]+|[A-Z]{2,})$/.test(before[1]) && !new RegExp(CODE_WORDS.source, 'i').test(before[1]);
+}
+
+// Quickshell's JavaScript has no String.prototype.matchAll.
+function matches(text, re) {
+  const out = [];
+  const g = new RegExp(re.source, re.flags);
+  let m;
+  while ((m = g.exec(text)) !== null) {
+    out.push(m);
+    if (g.lastIndex === m.index) g.lastIndex++;
+  }
+  return out;
+}
+
+export function hasCode(text) {
+  const spans = matches(text, CODE_WORDS).filter((m) => !product(text, m.index, m[0])).map((m) => [Math.max(0, m.index - 24), m.index + m[0].length + 72]);
+  if (spans.length === 0) return false;
+  const near = (m) => {
+    const at = m.index + m[0].length - m[1].length;
+    return spans.some(([a, b]) => at >= a && at < b);
+  };
+  const digits = (raw) => {
+    const v = raw.replace(/^[A-Za-z]-/, '').replace(/[\s-]/g, '');
+    return v.length >= 4 && v.length <= 8 && !/^(19|20)\d\d$/.test(v);
+  };
+  return matches(text, CODE_SHAPE).some((m) => near(m) && digits(m[1])) || matches(text, CODE_ALNUM).some((m) => near(m) && /\d/.test(m[1]) && /[A-Z]/.test(m[1]));
+}
+
+// One carrying a one-time code is written only as a placeholder, so notifications.json never holds a live code; the shell shows it whole until it restarts.
+const sealed = (e) => (hasCode((e.summary + ' ' + e.body).replace(/<[^>]+>/g, ' ')) ? Object.assign({}, e, { summary: 'Verification code', body: '[redacted]', actions: [] }) : e);
+
+export const storeText = (store) => JSON.stringify({ dnd: store.dnd, rules: store.rules, history: store.history.map(sealed) });
 
 // The entries a search shows: its text in the app, summary or body, ignoring case.
 export function visible(history, query) {

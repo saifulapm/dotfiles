@@ -416,3 +416,26 @@ test('a mail thread hint passes only as notmuch\'s 16 hex digits', () => {
   assert.equal(mailThread({}), '');
   assert.equal(mailThread(undefined), '');
 });
+
+// notifications.json kept every sign-in code in plain text for 200 entries.
+test('a notification carrying a one-time code is saved only as a placeholder, and nothing else is touched', () => {
+  const e = (summary, body, extra = {}) => Object.assign({ key: 'k', app: 'Messages', summary, body, critical: false, time: 1, actions: [] }, extra);
+  const saved = (entry) => JSON.parse(storeText({ dnd: false, rules: {}, history: [entry] })).history[0];
+  for (const [summary, body] of [
+    ['Google', 'G-482913 is your Google verification code.'],
+    ['Your sign-in code', '482 913'],
+    ['Bank', 'Use code A9F3K2 to confirm the payment'],
+    ['2FA', 'Your OTP is 4829-13'],
+  ]) {
+    const s = saved(e(summary, body, { actions: [{ identifier: 'copy', text: 'Copy 482913' }] }));
+    assert.deepEqual([s.summary, s.body, s.actions, s.app], ['Verification code', '[redacted]', [], 'Messages'], `${summary}: ${body}`);
+  }
+  for (const [summary, body] of [
+    ['Claude Code', 'build 4821 finished'],
+    ['Shipped', 'Order 48291 is on its way'],
+    ['Calendar', 'Verification meeting at 2026'],
+  ]) {
+    const s = saved(e(summary, body));
+    assert.deepEqual([s.summary, s.body], [summary, body], `${summary}: ${body}`);
+  }
+});

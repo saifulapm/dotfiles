@@ -69,3 +69,12 @@ test('no QML file binds a readonly property over itemAt', () => {
     [],
   );
 });
+
+// String matchAll is ES2020; the notification store's code check once met it in QML, and every save threw.
+test('no shared module or QML file calls matchAll', () => {
+  const files = readdirSync(qml, { recursive: true }).filter((f) => (f.endsWith('.qml') || f.endsWith('.mjs')) && !f.endsWith('.test.mjs'));
+  assert.deepEqual(
+    files.filter((f) => /\.matchAll\(/.test(readFileSync(qml + f, 'utf8'))),
+    [],
+  );
+});
