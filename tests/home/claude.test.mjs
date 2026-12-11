@@ -69,3 +69,11 @@ test('~/.claude/CLAUDE.md links to the rules in the checkout', () => {
   assert.equal(r.stdout.trim(), join(repo.replace(/\/$/, ''), 'claude/rules.md'));
   assert.match(readFileSync(join(repo, 'claude/rules.md'), 'utf8'), /^# Saiful — global rules/);
 });
+
+// Codex and Antigravity get the same rules pi does, through the one link above.
+test('pi, Codex and Antigravity read the rules through ~/.claude/CLAUDE.md', () => {
+  for (const [src, dir] of [['home/dot_pi/agent/symlink_AGENTS.md', '.pi/agent'], ['home/dot_codex/symlink_AGENTS.md', '.codex'], ['home/dot_gemini/config/symlink_AGENTS.md', '.gemini/config']]) {
+    assert.ok(existsSync(join(repo, src)), src);
+    assert.equal(join('/h', dir, readFileSync(join(repo, src), 'utf8').trim()), '/h/.claude/CLAUDE.md', src);
+  }
+});
