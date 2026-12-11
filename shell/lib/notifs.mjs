@@ -77,11 +77,12 @@ export const chipsOf = (actions) =>
     .slice(0, 3)
     .map((a, i) => ({ key: String(i + 1), identifier: a.identifier, text: a.text }));
 
-// The window an action raises: the app's most recently focused one, whose app id is the desktop entry or the app name, ignoring case; null when it has none.
+// The window an action raises: the app's most recently focused one, whose app id is the desktop entry or the app name, or ends in the name's words as a reverse-domain id does (Telegram Desktop runs as org.telegram.desktop), ignoring case; null when it has none.
 export function raiseTarget(windows, entry) {
   const names = [entry.desktopEntry, entry.app].filter((n) => n).map((n) => n.toLowerCase().replace(/\.desktop$/, ''));
   const at = (w) => (w.focus_timestamp ? w.focus_timestamp.secs * 1e9 + w.focus_timestamp.nanos : -1);
-  const mine = windows.filter((w) => names.includes((w.app_id || '').toLowerCase()));
+  const ours = (id) => names.some((n) => id === n || id.endsWith('.' + n.split(/\s+/).join('.')));
+  const mine = windows.filter((w) => ours((w.app_id || '').toLowerCase()));
   return mine.length ? mine.reduce((a, b) => (at(b) > at(a) ? b : a)).id : null;
 }
 

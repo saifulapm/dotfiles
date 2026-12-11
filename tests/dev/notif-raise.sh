@@ -51,6 +51,10 @@ act chip 1 -a Foot -A yes=Yes
 check "a chip on an app Foot notification focuses the foot window focused last" until_ok 2000 focused_is "foot second"
 
 focus else other
+act plain Return -a foot
+check "Enter on a foot notification with no action focuses the foot window focused last" until_ok 2000 focused_is "foot second"
+
+focus else other
 act none Return -a nomatch -A default=Open
 sleep 1
 check "with no matching window, focus does not change ($(focused))" focused_is "other else"

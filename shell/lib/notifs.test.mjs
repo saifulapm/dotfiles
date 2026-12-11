@@ -303,6 +303,16 @@ test("an action raises the app's most recently focused window, by desktop entry 
   assert.equal(raiseTarget([{ id: 6, app_id: null, focus_timestamp: null }], { app: '', desktopEntry: '' }), null);
 });
 
+// A sender named in several words, like Telegram Desktop, runs as a reverse-domain app id ending in those words.
+test('a sender named in several words raises the window whose app id ends in its words, and no other', () => {
+  const w = (id, app_id) => ({ id, app_id, focus_timestamp: { secs: id, nanos: 0 } });
+  const windows = [w(1, 'org.telegram.desktop'), w(2, 'desktop'), w(3, 'org.gnome.Nautilus')];
+  assert.equal(raiseTarget(windows, { app: 'Telegram Desktop', desktopEntry: '' }), 1);
+  assert.equal(raiseTarget(windows, { app: 'Nautilus', desktopEntry: '' }), 3);
+  assert.equal(raiseTarget(windows, { app: 'Desktop', desktopEntry: '' }), 2);
+  assert.equal(raiseTarget(windows, { app: 'gram Desktop', desktopEntry: '' }), null);
+});
+
 test("an app icon is the icon, and image-path is the icon only when it names one or is an icon theme's file", () => {
   assert.equal(iconName('slack', '/home/u/a.png', '/home/u'), 'slack');
   assert.equal(iconName('', 'firefox', '/home/u'), 'firefox');

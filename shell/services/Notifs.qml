@@ -247,14 +247,20 @@ Scope {
         save();
     }
 
-    // True when the entry's app is still there to take its default action. Mail sends none, so its notification opens the thread it names, or the Imbox (VCZKSEDV).
+    // True when the click was taken: the entry's default action ran, Mail opened, or its app's window is asked to take the focus. Mail sends none, so its notification opens the thread it names, or the Imbox (VCZKSEDV).
     function act(key) {
         if (runAction(key, "default"))
             return true;
         const e = history.find(h => h.key === key) ?? (current?.key === key ? current : null);
-        if (e?.app !== "Mail" || (e.actions ?? []).length > 0)
+        if (e?.app === "Mail" && (e.actions ?? []).length === 0) {
+            Quickshell.execDetached([Quickshell.env("DOTS_MAIL_OPEN") || Quickshell.shellDir + "/bin/mail-open", e.mailThread ? "thread:" + e.mailThread : "Imbox"]);
+            return true;
+        }
+        // A sender that is gone (a restored entry, or one it closed) or that offers no action cannot take the click, so its window takes the focus, if one is open; one offering buttons leaves them to the caller.
+        if (!e || (live[key]?.actions.length ?? 0) > 0)
             return false;
-        Quickshell.execDetached([Quickshell.env("DOTS_MAIL_OPEN") || Quickshell.shellDir + "/bin/mail-open", e.mailThread ? "thread:" + e.mailThread : "Imbox"]);
+        raising.entry = e;
+        raising.running = true;
         return true;
     }
 
