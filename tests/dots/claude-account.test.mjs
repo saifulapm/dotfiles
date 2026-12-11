@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 const dots = new URL('../../bin/dots', import.meta.url).pathname;
 const cxFn = new URL('../../home/dot_config/fish/functions/cx.fish', import.meta.url).pathname;
 const wrapperSrc = new URL('../../home/dot_local/libexec/dots/executable_claude', import.meta.url).pathname;
-const links = ['skills', 'agents', 'settings.json', 'CLAUDE.md', 'history.jsonl', 'projects', 'themes'];
+const links = ['skills', 'agents', 'settings.json', 'CLAUDE.md', 'history.jsonl', 'projects', 'themes', 'file-history', 'plans'];
 
 const stub = `#!/usr/bin/env bash
 if [ "$1 $2" = "auth login" ]; then
@@ -37,7 +37,7 @@ function scratch(t) {
     chmodSync(p, 0o755);
   }
   symlinkSync(wrapperSrc, join(home, '.local/libexec/dots/claude'));
-  for (const n of ['skills', 'agents', 'projects', 'themes']) mkdirSync(join(home, '.claude', n));
+  for (const n of ['skills', 'agents', 'projects', 'themes', 'file-history', 'plans']) mkdirSync(join(home, '.claude', n));
   for (const n of ['settings.json', 'CLAUDE.md', 'history.jsonl']) writeFileSync(join(home, '.claude', n), '');
   const env = {
     ...process.env,

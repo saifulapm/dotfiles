@@ -63,10 +63,12 @@ add() {
     '.accounts += [{id: $id, label: $id, home: $h, email: (if $e == "" then null else $e end), plan: (if $p == "" then null else $p end)}]' "$reg" | save
 }
 
-# A second account's home links the main account's shared entries; themes holds the dots theme settings.json names. use links them again, so a home made before an entry was shared gets it; an entry the home made for itself is left alone.
+# A second account's home links the main account's shared entries, so a session resumed under either keeps its /rewind checkpoints and plans; themes holds the dots theme settings.json names. use links them again, so a home made before an entry was shared gets it; an entry the home made for itself is left alone.
 share() {
   local i
-  for i in skills agents settings.json CLAUDE.md history.jsonl projects themes; do
+  # Claude makes these two on first use; a link to one main has yet to make would leave it nowhere to write.
+  mkdir -p "$main_home/file-history" "$main_home/plans"
+  for i in skills agents settings.json CLAUDE.md history.jsonl projects themes file-history plans; do
     [ -e "$1/$i" ] && [ ! -L "$1/$i" ] && continue
     ln -sfn "$main_home/$i" "$1/$i"
   done
