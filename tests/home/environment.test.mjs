@@ -77,3 +77,9 @@ test('the user manager, fish and the shell\'s unit name one presence marker in t
   const unit = readFileSync(join(repo, 'home/dot_config/systemd/user/dots-shell.service'), 'utf8');
   assert.match(unit, /^ExecStopPost=\/usr\/bin\/rm -f %t\/dots-present$/m);
 });
+
+// Quickshell's crash handler re-runs a crashed shell in place and opens a report window, so systemd never sees the crash and the window can take focus over the lock; Restart=always brings the shell back instead.
+test('the shell runs without Quickshell\'s crash handler', () => {
+  const unit = readFileSync(join(repo, 'home/dot_config/systemd/user/dots-shell.service'), 'utf8');
+  assert.match(unit, /^Environment=QS_DISABLE_CRASH_HANDLER=1$/m);
+});
