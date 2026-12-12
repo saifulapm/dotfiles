@@ -94,7 +94,7 @@ test('Print opens niri screenshot UI and center-column moves to Mod+Shift+C', ()
 });
 
 test('the keymap opens Chromium on Mod+B, kak on Mod+E, Files on Mod+Y and the overview on Mod+O', () => {
-  assert.match(binds, spawns('Mod+B', ['chromium-browser']));
+  assert.match(binds, /^\s*Mod\+B hotkey-overlay-title="[^"]+" \{ spawn-sh "chromium-browser --trace-startup=toplevel,navigation,extensions --trace-startup-duration=60 --trace-startup-file=\$HOME\/\.local\/state\/chromium-startup\.pftrace"; \}$/m);
   assert.match(binds, spawns('Mod+E', ['dots-foot', 'kak']));
   assert.match(binds, spawns('Mod+Y', ['dots-files']));
   // A held or double-tapped Mod+Y before the first window maps would start a second Files.
