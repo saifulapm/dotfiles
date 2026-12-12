@@ -47,6 +47,11 @@ export NIRI_SOCKET
 focused=$(niri msg -j focused-output 2>/dev/null) || exit 3
 focused=$(jq -r '.name // empty' <<<"$focused" 2>/dev/null)
 [ -n "$focused" ] || exit 6
+# A monitor niri powered off drops its link for a moment as it wakes (the mini's BenQ over HDMI does), niri drops the output, and a wayvnc serving it exits with no output left; the viewer's first input woke it so, live on 2026-12-04. Woken first, the link has settled by the time wayvnc starts.
+if grep -qx Off "${DOTS_DRM_DIR:-/sys/class/drm}"/card*-"$focused"/dpms 2>/dev/null; then
+  niri msg action power-on-monitors
+  sleep 4
+fi
 # Every instance listens on 127.0.0.1:5900, so a second could not bind: an active one is reused as it is.
 read -r unit _ < <(systemctl --user list-units --state=active --plain --no-legend 'wayvnc@*.service')
 started=

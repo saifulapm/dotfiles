@@ -33,7 +33,7 @@ if (fs.existsSync(ctl + '/down')) {
 const remote = ctl + '/remote';
 const r = spawnSync('/usr/bin/fish', ['--no-config', '-c', args.slice(i + 1).join(' ')], {
   stdio: 'inherit',
-  env: { PATH: remote + '/bin', HOME: remote, STUB_REMOTE: remote },
+  env: { PATH: remote + '/bin', HOME: remote, STUB_REMOTE: remote, DOTS_DRM_DIR: remote + '/drm' },
 });
 process.exit(r.status ?? 255);
 `;
@@ -55,7 +55,11 @@ case $1 in
   is-active)
     if [ -e "$s/active/$2" ]; then echo active; else echo inactive; exit 3; fi
     ;;
-  start | restart) : >"$s/active/$2" ;;
+  start | restart)
+    : >"$s/active/$2"
+    # What the monitor's power was as the unit started.
+    cat "$s"/drm/*/dpms >>"$s/dpms-at-start"
+    ;;
   stop) rm -f "$s/active/$2" "$s/loopback" "$s/ss.count" ;;
   list-units)
     for f in "$s"/active/*; do
@@ -81,6 +85,7 @@ fi
 case "$*" in
   "msg -j focused-output") cat "$STUB_REMOTE/focused.json" ;;
   "msg -j outputs") cat "$STUB_REMOTE/outputs.json" ;;
+  "msg action power-on-monitors") for f in "$STUB_REMOTE"/drm/*/dpms; do echo On >"$f"; done ;;
   *) exit 1 ;;
 esac
 `;
@@ -161,8 +166,8 @@ function exe(path, body) {
   chmodSync(path, 0o755);
 }
 
-// outputs: the remote's outputs in niri's order; focused: the one with focus, or null when no output is on; active: units already running; master: an earlier viewer's ssh connection to the host is still held open; online: what tailscale status says of each peer, or null when tailscaled is not running; proxy: the remote has built wl-uinput-proxy; binds: its wayvnc ever listens on 127.0.0.1.
-function run(args, { host = 'nuc', down = false, master = false, niri = true, outputs = ['DP-3'], focused = 'DP-3', active = [], clients = [], wlvnccStatus = 0, online = { mini: true, nuc: true }, proxy = true, binds = true } = {}) {
+// outputs: the remote's outputs in niri's order; focused: the one with focus, or null when no output is on; dpms: the outputs' power as the kernel shows it, Off once niri powered them off; active: units already running; master: an earlier viewer's ssh connection to the host is still held open; online: what tailscale status says of each peer, or null when tailscaled is not running; proxy: the remote has built wl-uinput-proxy; binds: its wayvnc ever listens on 127.0.0.1.
+function run(args, { host = 'nuc', down = false, master = false, niri = true, outputs = ['DP-3'], focused = 'DP-3', active = [], clients = [], wlvnccStatus = 0, online = { mini: true, nuc: true }, proxy = true, binds = true, dpms = 'On' } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dots-vnc-'));
   const ctl = join(dir, 'ctl');
   const stubs = join(dir, 'stubs');
@@ -185,6 +190,10 @@ function run(args, { host = 'nuc', down = false, master = false, niri = true, ou
   }
   if (!binds) writeFileSync(join(remote, 'never-binds'), '');
   if (niri) writeFileSync(join(remote, 'niri'), '');
+  for (const name of outputs) {
+    mkdirSync(join(remote, 'drm', `card1-${name}`), { recursive: true });
+    writeFileSync(join(remote, 'drm', `card1-${name}`, 'dpms'), dpms + '\n');
+  }
   writeFileSync(join(remote, 'outputs.json'), JSON.stringify(Object.fromEntries(outputs.map((name) => [name, { name, make: 'Dell', model: 'U2723QE' }]))));
   writeFileSync(join(remote, 'focused.json'), JSON.stringify(focused && { name: focused, make: 'Dell', model: 'U2723QE' }));
   writeFileSync(join(remote, 'clients.json'), JSON.stringify(clients) + '\n');
@@ -194,7 +203,7 @@ function run(args, { host = 'nuc', down = false, master = false, niri = true, ou
   exe(join(remote, 'bin', 'niri'), NIRI);
   exe(join(remote, 'bin', 'ss'), SS);
   exe(join(remote, 'bin', 'wayvncctl'), WAYVNCCTL);
-  for (const t of ['jq', 'bash', 'sleep']) symlinkSync('/usr/bin/' + t, join(remote, 'bin', t));
+  for (const t of ['jq', 'bash', 'sleep', 'grep']) symlinkSync('/usr/bin/' + t, join(remote, 'bin', t));
   const t0 = Date.now();
   const r = spawnSync(bin, args, {
     encoding: 'utf8',
@@ -213,6 +222,8 @@ function run(args, { host = 'nuc', down = false, master = false, niri = true, ou
     wlvncc: lines(join(ctl, 'wlvncc.log')).map((l) => JSON.parse(l)),
     systemctl: lines(join(remote, 'systemctl.log')),
     wayvncctl: lines(join(remote, 'wayvncctl.log')),
+    niri: lines(join(remote, 'niri.log')),
+    dpmsAtStart: lines(join(remote, 'dpms-at-start')),
   };
   for (const f of ['ssh.log', 'wlvncc.log', 'refused.log', 'remote/systemctl.log', 'remote/niri.log', 'remote/ss.log', 'remote/wayvncctl.log']) seen.push(read(join(ctl, f)));
   rmSync(dir, { recursive: true, force: true });
@@ -235,6 +246,24 @@ test('on a remote with two outputs the unit started is the focused one, not the 
   const r = run(['nuc'], { outputs: ['DP-3', 'HDMI-A-1'], focused: 'HDMI-A-1' });
   assert.equal(r.status, 0);
   assert.deepEqual(starts(r), ['--user start wayvnc@HDMI-A-1.service']);
+});
+
+// Started on a monitor still off, wayvnc lost its only output to the link drop of the wake the viewer's input set off, and the first connect closed at once; the second worked.
+test('a remote whose monitor niri powered off is woken, and wayvnc starts only once the wake has settled', () => {
+  const r = run(['mini'], { host: 'mini', outputs: ['HDMI-A-1'], focused: 'HDMI-A-1', dpms: 'Off' });
+  assert.equal(r.status, 0);
+  assert.ok(r.niri.includes('msg action power-on-monitors'), 'the monitors were powered on');
+  assert.deepEqual(r.dpmsAtStart, ['On']);
+  assert.ok(r.ms >= 4000, `took ${r.ms} ms`);
+  assert.deepEqual(starts(r), ['--user start wayvnc@HDMI-A-1.service']);
+  assert.equal(r.wlvncc.length, 1);
+});
+
+test('a monitor already on is not woken, and nothing waits on it', () => {
+  const r = run(['nuc']);
+  assert.equal(r.status, 0);
+  assert.ok(!r.niri.includes('msg action power-on-monitors'));
+  assert.ok(r.ms < 4000, `took ${r.ms} ms`);
 });
 
 test('dots-vnc --tight nuc asks wlvncc for Tight', () => {
