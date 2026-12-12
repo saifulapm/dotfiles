@@ -39,3 +39,11 @@ test('the VIP sits on loopback from boot, the tailnet alone reaches 9411, and ta
   assert.ok(script.includes(`'rule family="ipv4" source address="100.64.0.0/10" port port="9411" protocol="tcp" accept'`));
   assert.match(read('bin/dots'), /^  sudo tailscale up --operator=\$USER --advertise-routes=10\.99\.99\.99\/32$/m);
 });
+
+test('niri starts the screenshot watcher, which runs dots-shot-push from ~/.local/bin and comes back if niri\'s stream ends', () => {
+  const unit = read(`${units}/dots-shot-sync.service`);
+  assert.match(unit, /^ExecStart=%h\/\.local\/bin\/dots-shot-push$/m);
+  assert.match(unit, /^Restart=on-failure$/m);
+  assert.match(read('home/dot_config/niri/config.kdl'), /^spawn-at-startup "systemctl" "--user" "start" "dots-shot-sync\.service"$/m);
+  assert.ok(read('home/.chezmoiscripts/run_onchange_after_15-clip.sh.tmpl').includes('bin/dots-shot-push" | quote }} "$HOME/.local/bin/dots-shot-push"'));
+});

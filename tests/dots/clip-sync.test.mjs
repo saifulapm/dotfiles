@@ -1,4 +1,4 @@
-// dots-clip-serve as the socket hands it one connection, and dots-clip-push as wl-paste --watch runs it, with wl-paste, systemd-run, notify-send, tailscale and curl replaced by stubs.
+// dots-clip-serve as the socket hands it one connection, dots-clip-push as wl-paste --watch runs it, and dots-shot-push following niri's events, with niri, wl-paste, systemd-run, notify-send, tailscale and curl replaced by stubs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ function scratch() {
   };
   stub('wl-paste', `case "$*" in *--list-types*) cat '${s.types}' ;; *) cat '${s.clip}' ;; esac`);
   // The body file is the last argument; the real unit reads it into wl-copy.
-  stub('systemd-run', `echo "systemd-run" >>'${s.log}'\nfor a; do last=$a; done\ncp "$last" '${s.copied}'`);
+  stub('systemd-run', `echo "systemd-run" >>'${s.log}'\nprintf '%s\\n' "$*" >'${s.root}/run-args'\nfor a; do last=$a; done\ncp "$last" '${s.copied}'`);
   stub('notify-send', `echo "notify-send $*" >>'${s.log}'`);
   stub('tailscale', `case "$1" in
   status) echo '{"Peer":{"a":{"OS":"linux","Online":true,"DNSName":"nuc.tail.ts.net."},"b":{"OS":"linux","Online":false,"DNSName":"mini.tail.ts.net."},"c":{"OS":"iOS","Online":true,"DNSName":"iphone.tail.ts.net."}}}' ;;
@@ -31,7 +31,8 @@ function scratch() {
 esac`);
   // Each push logs its url and headers, and the body it sent.
   stub('curl', `for a; do case $a in @*) body=\${a#@} ;; esac; done\necho "curl $*" >>'${s.log}'\ncat "$body" >>'${s.root}/sent'`);
-  s.env = { ...process.env, PATH: stubs + delimiter + process.env.PATH, XDG_RUNTIME_DIR: runtime };
+  s.stub = stub;
+  s.env = { ...process.env, PATH: stubs + delimiter + process.env.PATH, XDG_RUNTIME_DIR: runtime, HOME: root };
   delete s.env.CLIPBOARD_STATE;
   return s;
 }
@@ -140,5 +141,55 @@ test('a sensitive copy, an empty one and one just received from a peer stay on t
   push(s, '');
   writeFileSync(join(s.runtime, 'dots-clip-sync.last'), 'from the nuc');
   push(s, 'from the nuc');
+  assert.deepEqual(calls(s), []);
+});
+
+// A screenshot is posted as PNG bytes, which no text check may touch; a 4K one runs to several MiB.
+const png = (n) => Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(n - 8, 7)]);
+const postPng = (body) => Buffer.concat([Buffer.from(['POST / HTTP/1.1', `Content-Length: ${body.length}`, 'Content-Type: image/png', 'X-Clipboard-Relay: 1', '', ''].join('\r\n')), body]);
+const serveBytes = (s, request) => spawnSync(join(bin, 'dots-clip-serve'), [], { env: { ...s.env, REMOTE_ADDR: '127.0.0.1' }, input: request });
+
+test('a relayed screenshot becomes the clipboard as an image, byte for byte and quietly', () => {
+  const s = scratch();
+  const body = png(4096);
+  const r = serveBytes(s, postPng(body));
+  assert.match(r.stdout.toString(), /^HTTP\/1\.1 200 OK\r\n/);
+  assert.ok(readFileSync(s.copied).equals(body));
+  assert.match(readFileSync(join(s.root, 'run-args'), 'utf8'), /wl-copy --foreground --type image\/png/);
+  assert.deepEqual(calls(s), ['systemd-run']);
+});
+
+test('a screenshot past text\'s 1 MiB still goes through', () => {
+  const s = scratch();
+  const body = png(6 * 1024 * 1024);
+  const r = serveBytes(s, postPng(body));
+  assert.match(r.stdout.toString(), /^HTTP\/1\.1 200 OK\r\n/);
+  assert.ok(readFileSync(s.copied).equals(body));
+});
+
+// niri's event stream as dots-shot-push reads it: the session's state first, then whatever happens, one JSON object a line.
+const shoot = (s, events) => {
+  s.stub('niri', `[ "$*" = "msg -j event-stream" ] || exit 1\ncat <<'EOF'\n{"WorkspacesChanged":{"workspaces":[]}}\n${events.map((e) => JSON.stringify(e)).join('\n')}\nEOF`);
+  return spawnSync(join(bin, 'dots-shot-push'), [], { env: s.env, encoding: 'utf8' });
+};
+
+test('each screenshot the keys save, and one only copied, goes to every online Linux peer as a PNG, marked as a relay', () => {
+  const s = scratch();
+  mkdirSync(join(s.root, 'Pictures', 'Screenshots'), { recursive: true });
+  const saved = join(s.root, 'Pictures', 'Screenshots', 'Screenshot from 2026-12-12 17-00-00.png');
+  writeFileSync(saved, 'PNG saved by niri');
+  writeFileSync(s.clip, 'PNG only on the clipboard');
+  shoot(s, [{ ScreenshotCaptured: { path: saved } }, { ScreenshotCaptured: { path: null } }]);
+  const curls = calls(s).filter((c) => c.startsWith('curl'));
+  assert.equal(curls.length, 2);
+  for (const c of curls) assert.match(c, /-H Content-Type: image\/png .*-H X-Clipboard-Relay: 1 .*http:\/\/nuc\.tail\.ts\.net\/$/);
+  assert.equal(readFileSync(join(s.root, 'sent'), 'utf8'), 'PNG saved by niri' + 'PNG only on the clipboard');
+});
+
+// The desktop skill's window shots go through niri with a --path of their own.
+test('a screenshot saved anywhere else, as an agent\'s window shot is, stays on this machine', () => {
+  const s = scratch();
+  writeFileSync(join(s.root, 'win.png'), 'an agent\'s shot');
+  shoot(s, [{ ScreenshotCaptured: { path: join(s.root, 'win.png') } }, { WindowFocusChanged: { id: 3 } }]);
   assert.deepEqual(calls(s), []);
 });

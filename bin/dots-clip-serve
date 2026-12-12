@@ -7,6 +7,8 @@ runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 # dots-clip-push skips a copy that matches this file, so a copy received from a peer is not sent back.
 last=$runtime/dots-clip-sync.last
 max_bytes=1048576
+# A screenshot dots-shot-push posts; a 4K one runs to several MiB.
+max_image_bytes=33554432
 
 respond() {
   printf 'HTTP/1.1 %s\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s' "$1" "${#2}" "$2"
@@ -36,6 +38,7 @@ esac
 length=""
 expect=""
 relay=""
+image=""
 xff=""
 while IFS= read -r -t 10 header; do
   header=${header%$'\r'}
@@ -47,6 +50,7 @@ while IFS= read -r -t 10 header; do
       ;;
     expect:*100-continue*) expect=1 ;;
     x-clipboard-relay:*) relay=1 ;;
+    content-type:*image/png*) image=1 ;;
     # tailscale serve passes the real caller on here; it only names the sender in the notification.
     x-forwarded-for:*)
       xff=${header#*:}
@@ -74,7 +78,7 @@ fi
   respond "411 Length Required" $'content-length required\n'
   exit 0
 }
-((length <= max_bytes)) || {
+((length <= (image ? max_image_bytes : max_bytes))) || {
   respond "413 Content Too Large" $'too large\n'
   exit 0
 }
@@ -89,6 +93,17 @@ fi
 tmp=$(mktemp -p "$runtime" dots-clip-serve.XXXXXX) || exit 1
 trap 'rm -f "$tmp" "$tmp.txt"' EXIT
 head -c "$length" >"$tmp"
+
+# A screenshot from another machine becomes the clipboard as an image, quietly: none of the text steps below apply, and only the screenshot keys send one, so nothing relays it on.
+if [[ -n $image ]]; then
+  if systemd-run --user --quiet --collect sh -c 'exec 0<"$1"; rm -f -- "$1"; exec wl-copy --foreground --type image/png' sh "$tmp"; then
+    trap - EXIT
+    respond "200 OK" $'ok\n'
+  else
+    respond "500 Internal Server Error" $'wl-copy failed\n'
+  fi
+  exit 0
+fi
 
 # iOS apps often copy only rich text, so an RTF body becomes plain text; on any failure the bytes go through as they came.
 if [[ $(head -c 6 "$tmp") == '{\rtf1' ]] && command -v pandoc >/dev/null 2>&1; then

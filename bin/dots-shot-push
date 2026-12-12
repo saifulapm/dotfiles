@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# dots-shot-push: what dots-shot-sync.service runs; follows niri's events and posts each screenshot the screenshot keys take to every online Linux machine on the tailnet, where dots-clip-serve makes it the clipboard, so a paste into Claude over ssh finds it.
+set -uo pipefail
+{
+
+runtime=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+max_bytes=33554432
+# niri's default screenshot-path. An agent's window shot names a --path of its own elsewhere, and stays here.
+shots=$HOME/Pictures/Screenshots/
+
+push() {
+  local tmp peer peers pids=()
+  tmp=$(mktemp -p "$runtime" dots-shot-push.XXXXXX) || return
+  if [[ -z $1 ]]; then
+    # Copied only (Ctrl+C in niri's screenshot UI), so the clipboard holds it.
+    timeout 2s wl-paste --type image/png >"$tmp" 2>/dev/null || { rm -f "$tmp"; return; }
+  else
+    cp -- "$1" "$tmp" || { rm -f "$tmp"; return; }
+  fi
+  if [[ -s $tmp ]] && (($(stat -c %s "$tmp") <= max_bytes)); then
+    peers=$(tailscale status --json 2>/dev/null | jq -r '.Peer[]? | select(.OS == "linux" and .Online) | .DNSName' 2>/dev/null) || peers=""
+    for peer in $peers; do
+      # A peer going down mid-push is normal, so nothing waits on it or reports it; a far one gets longer for the MiBs.
+      curl -s -o /dev/null --connect-timeout 2 --max-time 25 -H 'Content-Type: image/png' -H 'X-Clipboard-Relay: 1' --data-binary @"$tmp" "http://${peer%.}/" &
+      pids+=($!)
+    done
+    # The curls only: a bare wait would wait on niri's event stream too, which never ends.
+    ((${#pids[@]} == 0)) || wait "${pids[@]}"
+  fi
+  rm -f "$tmp"
+}
+
+# niri writes the file before it sends the event, so the path is whole when read; a path of null is a screenshot only copied.
+while IFS= read -r path; do
+  [[ -z $path || $path == "$shots"* ]] && push "$path"
+done < <(niri msg -j event-stream | jq --unbuffered -r 'select(.ScreenshotCaptured) | .ScreenshotCaptured.path // ""')
+
+# The stream ends only when niri does; the unit starts this again for the next one.
+exit 1
+}

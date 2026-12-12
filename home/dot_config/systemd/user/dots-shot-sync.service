@@ -1,0 +1,10 @@
+[Unit]
+Description=dots screenshot sync, which puts each screenshot the keys take on the other machines' clipboards
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# dots-clip-sync.service publishes the other machines' endpoint, which takes the PNG.
+ExecStart=%h/.local/bin/dots-shot-push
+Restart=on-failure
+RestartSec=5
