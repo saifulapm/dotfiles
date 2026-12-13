@@ -706,18 +706,18 @@ test('state --cached prints the last full state without a request or an ssh', as
   assert.equal(readFileSync(join(ctx.ctl, 'ssh.log'), 'utf8'), sshCalls);
 });
 
-// YouTube Kids streams from YouTube's servers, so those are blocked only while both YouTube and YouTube Kids are (ruling VADJ4635).
+// The YouTube app plays from the servers YouTube Kids streams from, so blocking YouTube blocks them too, and YouTube Kids with it.
 const OWN = ['||youtube.com^', '||youtu.be^', '||youtube-nocookie.com^'];
 const KIDS = ['||youtubekids.com^'];
 const SHARED = ['||googlevideo.com^', '||ytimg.com^', '||youtubei.googleapis.com^'];
 const others = (rules) => rules.filter((r) => ![...OWN, ...KIDS, ...SHARED].includes(r));
 
-test('YouTube and YouTube Kids block on their own, and the shared servers only with both', async (t) => {
+test('blocking YouTube blocks the shared servers too, so the YouTube app cannot play', async (t) => {
   const s = await stub(t);
   const ctx = scratch(t, s.url);
   const before = others(ipad(s).custom_rules);
   await ok(ctx, 'category', 'carried:dev00ipad', 'youtube', 'on');
-  assert.deepEqual(ipad(s).custom_rules, [...before, ...OWN]);
+  assert.deepEqual(ipad(s).custom_rules, [...before, ...OWN, ...SHARED]);
   await ok(ctx, 'category', 'carried:dev00ipad', 'youtube_kids', 'on');
   assert.deepEqual(ipad(s).custom_rules, [...before, ...OWN, ...KIDS, ...SHARED]);
   await ok(ctx, 'category', 'carried:dev00ipad', 'youtube', 'off');

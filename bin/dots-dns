@@ -12,7 +12,7 @@ const STATE = join(env.HOME, '.local', 'state', 'dns-helper');
 const SESSION = join(STATE, 'session');
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-// The service has no YouTube module, so YouTube is custom rules; YouTube Kids streams from YouTube's servers, so those go only while both are blocked (ruling VADJ4635).
+// The service has no YouTube module, so YouTube is custom rules. The YouTube app plays from the servers YouTube Kids streams from, so blocking YouTube blocks those too, and YouTube Kids with it.
 const YT_OWN = ['||youtube.com^', '||youtu.be^', '||youtube-nocookie.com^'];
 const YT_KIDS = ['||youtubekids.com^'];
 const YT_SHARED = ['||googlevideo.com^', '||ytimg.com^', '||youtubei.googleapis.com^'];
@@ -411,7 +411,7 @@ function setCategory(dev, cat, on) {
     const yt = cat === 'youtube' ? on : now.youtube;
     const kids = cat === 'youtube_kids' ? on : now.youtube_kids;
     const all = [...YT_OWN, ...YT_KIDS, ...YT_SHARED];
-    dev.custom_rules = [...rules.filter((r) => !all.includes(r)), ...(yt ? YT_OWN : []), ...(kids ? YT_KIDS : []), ...(yt && kids ? YT_SHARED : [])];
+    dev.custom_rules = [...rules.filter((r) => !all.includes(r)), ...(yt ? YT_OWN : []), ...(kids ? YT_KIDS : []), ...(yt ? YT_SHARED : [])];
   }
   else dev.policy_modules = { ...dev.policy_modules, [MODULES[cat]]: on };
 }
