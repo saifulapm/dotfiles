@@ -14,13 +14,11 @@ allow_conf() {
 	done <"$DIR/allow"
 }
 
-# YouTube's own names always; YouTube Kids streams from googlevideo, ytimg and youtubei, so those go only while the router blocks YouTube Kids too.
+# The YouTube app and YouTube Kids play from the same servers, so the Kid resolver refuses both.
 youtube_conf() {
 	mkdir -p "$RUN"
 	: >"$RUN/youtube.conf"
-	for d in youtube.com youtu.be yt.be youtube-nocookie.com; do echo "address=/$d/" >>"$RUN/youtube.conf"; done
-	[ -e "$DIR/youtube-kids-allowed" ] && return 0
-	for d in youtubekids.com googlevideo.com ytimg.com youtubei.googleapis.com; do echo "address=/$d/" >>"$RUN/youtube.conf"; done
+	for d in youtube.com youtu.be yt.be youtube-nocookie.com youtubekids.com googlevideo.com ytimg.com youtubei.googleapis.com; do echo "address=/$d/" >>"$RUN/youtube.conf"; done
 }
 
 start_service() {

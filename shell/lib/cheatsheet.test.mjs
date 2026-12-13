@@ -163,7 +163,7 @@ const CODE = {
   Space: [/Key_Space\b/],
   '/': [/Key_Slash\b/],
   '1-9': [/\[1-9\]/],
-  '1-5': [/Key_1\b/, /Key_5\b/],
+  '1-4': [/Key_1\b/, /Key_4\b/],
   '⇧ D': [/ShiftModifier/, /Key_D\b/],
   '⇧ Y': [/ShiftModifier/, /Key_Y\b/],
   '⌃ N': [/ControlModifier/, /Key_N\b/],

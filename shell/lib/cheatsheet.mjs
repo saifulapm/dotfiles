@@ -109,7 +109,7 @@ export const IN_SURFACES = [
   ['accounts', '↵', 'Use'],
   ['accounts', 'R', 'Fetch Again'],
   ['dns', 'Space', 'Kid Mode'],
-  ['dns', '1-5', 'Flip a Category'],
+  ['dns', '1-4', 'Flip a Category'],
   ['dns', 'O', 'Open for 30 Minutes'],
   ['dns', '⇧ O', 'Open for 2 Hours'],
   ['dns', 'A', 'Allow a Site'],

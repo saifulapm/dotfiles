@@ -298,32 +298,31 @@ test('fetch.sh downloads dnsmasq-full with every dependency not installed, howev
   assert.deepEqual(readFileSync(join(dir, 'downloads'), 'utf8').trim().split('\n').sort(), ['dnsmasq-full', 'kmod-nf-conntrack-netlink', 'libgmp10', 'libnetfilter-conntrack3', 'libnettle8']);
 });
 
-// YouTube Kids is one router setting (ruling 58KWPAQA): the init script writes the Kid resolver's YouTube lines from the flag file.
-function youtubeConf(t, allowed) {
+// The YouTube app and YouTube Kids play from the same servers, so the Kid resolver refuses both, even where an old YouTube Kids flag file is left.
+function youtubeConf(t, oldFlag) {
   const dir = mkdtempSync(join(tmpdir(), 'dns-yt-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'etc'));
-  if (allowed) writeFileSync(join(dir, 'etc', 'youtube-kids-allowed'), '');
+  if (oldFlag) writeFileSync(join(dir, 'etc', 'youtube-kids-allowed'), '');
   const r = spawnSync('sh', ['-c', `. "$1"; DIR="$2/etc"; RUN="$2/run"; youtube_conf; cat "$2/run/youtube.conf"`, 'sh', join(files, 'dns-shield.init'), dir], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.trim().split('\n');
 }
 
-const OWN = ['address=/youtube.com/', 'address=/youtu.be/', 'address=/yt.be/', 'address=/youtube-nocookie.com/'];
-const KIDS = ['address=/youtubekids.com/', 'address=/googlevideo.com/', 'address=/ytimg.com/', 'address=/youtubei.googleapis.com/'];
+const YT = ['youtube.com', 'youtu.be', 'yt.be', 'youtube-nocookie.com', 'youtubekids.com', 'googlevideo.com', 'ytimg.com', 'youtubei.googleapis.com'].map((d) => `address=/${d}/`);
 
-test('the Kid resolver refuses YouTube Kids and the shared servers until the router allows YouTube Kids', (t) => {
-  assert.deepEqual(youtubeConf(t, false), [...OWN, ...KIDS]);
-  assert.deepEqual(youtubeConf(t, true), OWN);
+test('the Kid resolver refuses YouTube, YouTube Kids and their servers', (t) => {
+  assert.deepEqual(youtubeConf(t, false), YT);
+  assert.deepEqual(youtubeConf(t, true), YT);
   const kid = readFileSync(join(files, 'kid.conf'), 'utf8');
   assert.match(kid, /^conf-file=\/tmp\/dns-shield\/youtube\.conf$/m);
   assert.doesNotMatch(readFileSync(join(files, 'blocks.conf'), 'utf8'), /youtube|googlevideo|ytimg/);
 });
 
-test('install keeps googlevideo.com out of the drop set while the router allows YouTube Kids', () => {
+test('install always puts googlevideo.com in the drop set', () => {
   const s = readFileSync(join(files, 'install.sh'), 'utf8');
-  assert.match(s, /\[ -e \/etc\/dns-shield\/youtube-kids-allowed \] \|\| uci add_list dhcp\.dns_shield\.domain=googlevideo\.com/);
-  assert.doesNotMatch(s, /for d in googlevideo\.com/);
+  assert.match(s, /for d in [^;]*\bgooglevideo\.com; do uci add_list "dhcp\.dns_shield\.domain=\$d"; done/);
+  assert.doesNotMatch(s, /youtube-kids-allowed/);
 });
 
 // The Kid resolver logs every query to tmpfs, which is the router's RAM, so the log is cut back every 10 minutes once it passes 1 MB.

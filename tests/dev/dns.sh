@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mod+Shift+D draws DNS Shield's carried and router devices from dots-dns state in the island; space, 1-5 and a write through dots-dns and it reads state again.
+# Mod+Shift+D draws DNS Shield's carried and router devices from dots-dns state in the island; space, 1-4 and a write through dots-dns and it reads state again.
 {
 source "$(dirname "$0")/lib.sh"
 
@@ -72,7 +72,7 @@ check "the cursor starts on the first device" state_is '.cursor == "carried:dev0
 wtype j
 check "j moves to the iPad" until_ok 1000 state_is --arg k "$ipad" '.cursor == $k'
 echo "     pane: $(dns_state | jq -c .pane)"
-check "the iPad's tile has Kid mode on, YouTube Kids and Gambling allowed" state_is '.pane | .name == "iPad" and .kid and ([.categories[] | "\(.label) \(.value)"] == ["YouTube blocked", "YouTube Kids allowed", "Social blocked", "Adult blocked", "Gambling allowed"])'
+check "the iPad's tile has Kid mode on and Gambling allowed" state_is '.pane | .name == "iPad" and .kid and ([.categories[] | "\(.label) \(.value)"] == ["YouTube blocked", "Social blocked", "Adult blocked", "Gambling allowed"])'
 check "and its allow list and recent blocks" state_is '.pane | .allow == ["khanacademy.org", "wikipedia.org"] and ([.blocks[].domain] == ["youtube.com", "i.ytimg.com", "tiktok.com"])'
 
 wtype -k space
@@ -83,11 +83,11 @@ idle
 wtype -k space
 check "space again logs one kid $ipad on" until_ok 3000 logged_is "kid $ipad on" 1
 check "and the row reads Kid" until_ok 3000 badge_is "$ipad" Kid
-check "with the remembered categories back ($(dns_state | jq -c '[.pane.categories[].value]'))" until_ok 1000 state_is '[.pane.categories[].value] == ["blocked", "allowed", "blocked", "blocked", "allowed"]'
+check "with the remembered categories back ($(dns_state | jq -c '[.pane.categories[].value]'))" until_ok 1000 state_is '[.pane.categories[].value] == ["blocked", "blocked", "blocked", "allowed"]'
 idle
-wtype 2
-check "2 on the iPad logs one category $ipad youtube_kids on" until_ok 3000 logged_is "category $ipad youtube_kids on" 1
-check "and YouTube Kids reads blocked ($(dns_state | jq -c '[.pane.categories[].value]'))" until_ok 3000 state_is '[.pane.categories[].value] == ["blocked", "blocked", "blocked", "blocked", "allowed"]'
+wtype 4
+check "4 on the iPad logs one category $ipad gambling on" until_ok 3000 logged_is "category $ipad gambling on" 1
+check "and Gambling reads blocked ($(dns_state | jq -c '[.pane.categories[].value]'))" until_ok 3000 state_is '[.pane.categories[].value] == ["blocked", "blocked", "blocked", "blocked"]'
 
 # Each write takes 1 s here, so the second space comes while the first runs, and must wait for it rather than be lost.
 idle
@@ -110,7 +110,7 @@ check "the tile draws the reason ($(dns_state | jq -c .error))" until_ok 3000 st
 shown_at=$(now_ms)
 check "in the island's danger tone, $danger ($(dns_state | jq -c .errorColor))" state_is --arg c "$danger" '.errorColor == $c and .errorLines == 1'
 idle
-check "and the iPad still reads Kid with its categories ($(row "$ipad"))" state_is --arg k "$ipad" 'any(.rows[]; .key == $k and .badge == "Kid") and .pane.kid and ([.pane.categories[].value] == ["blocked", "blocked", "blocked", "blocked", "allowed"])'
+check "and the iPad still reads Kid with its categories ($(row "$ipad"))" state_is --arg k "$ipad" 'any(.rows[]; .key == $k and .badge == "Kid") and .pane.kid and ([.pane.categories[].value] == ["blocked", "blocked", "blocked", "blocked"])'
 check "the reason goes within 7 s" until_ok 7000 state_is '.error == ""'
 gone=$(($(now_ms) - shown_at))
 check "after about 5 s on screen, not before 4 s ($gone ms)" test "$gone" -ge 4000
@@ -134,18 +134,7 @@ wtype j
 check "and j crosses into the router group at macbook" until_ok 1000 state_is '.cursor == "router:02:00:00:00:00:01"'
 
 cursor_to "$sister"
-check "Sister's phone's tile has Kid mode on and all five categories blocked" state_is '.pane | .kid and ([.categories[].value] == ["blocked", "blocked", "blocked", "blocked", "blocked"])'
-check "and says under YouTube Kids that every home-router device shares it" state_is '[.pane.categories[] | .note] == ["", "shared by every home-router device", "", "", ""]'
-
-# YouTube Kids on a router row is one setting for every router device: 2 on Sister's phone allows it on the TV too.
-wtype 2
-check "2 on Sister's phone logs one category $sister youtube_kids off" until_ok 3000 logged_is "category $sister youtube_kids off" 1
-check "and her YouTube Kids reads allowed" until_ok 3000 state_is '.busy == false and ([.pane.categories[].value] == ["blocked", "allowed", "blocked", "blocked", "blocked"])'
-wtype j
-until_ok 1000 state_is --arg k "$tv" '.cursor == $k'
-check "the Living-room TV's YouTube Kids reads allowed too ($(dns_state | jq -c '[.pane.categories[].value]'))" state_is '[.pane.categories[].value] == ["blocked", "allowed", "blocked", "blocked", "blocked"]'
-wtype k
-until_ok 1000 state_is --arg k "$sister" '.cursor == $k'
+check "Sister's phone's tile has Kid mode on and all four categories blocked" state_is '.pane | .kid and ([.categories[].value] == ["blocked", "blocked", "blocked", "blocked"])'
 wtype -k space
 check "space on Sister's phone logs one kid $sister off" until_ok 3000 logged_is "kid $sister off" 1
 check "and its row has no chip" until_ok 3000 badge_is "$sister" ""
@@ -153,10 +142,10 @@ idle
 
 wtype j
 check "j moves on to the Living-room TV ($(dns_state | jq -c .cursor))" until_ok 1000 state_is --arg k "$tv" '.cursor == $k'
-wtype 1345
+wtype 1234
 sleep 1
-check "1, 3, 4 and 5 on a router row log no category write ($(grep -c "^category $tv" "$log"))" test "$(grep -c "^category $tv" "$log")" = 0
-check "and leave its categories as they were ($(dns_state | jq -c '[.pane.categories[].value]'))" state_is '[.pane.categories[].value] == ["blocked", "allowed", "blocked", "blocked", "blocked"]'
+check "1-4 on a router row log no category write ($(grep -c "^category $tv" "$log"))" test "$(grep -c "^category $tv" "$log")" = 0
+check "and leave its categories as they were ($(dns_state | jq -c '[.pane.categories[].value]'))" state_is '[.pane.categories[].value] == ["blocked", "blocked", "blocked", "blocked"]'
 
 wtype a
 check "a opens the allow field, empty" until_ok 1000 state_is '.field == ""'
@@ -188,13 +177,13 @@ px=$(off_colour "$(cursor_geo)" "$fill")
 check "the cursor row's lighter tile $(cursor_geo) draws $px px off the island's fill $fill, over half of it" test "$px" -ge 7480
 wtype j
 until_ok 1000 state_is --arg k "$ipad" '.cursor == $k'
-check "the iPad's tile draws five category switches, YouTube, YouTube Kids, Social, Adult, Gambling ($(dns_state | jq -c '[.pane.categories[] | [.label, .on]]'))" state_is '[.pane.categories[] | .label] == ["YouTube", "YouTube Kids", "Social", "Adult", "Gambling"] and all(.pane.categories[]; (.on | type) == "boolean")'
+check "the iPad's tile draws four category switches, YouTube, Social, Adult, Gambling ($(dns_state | jq -c '[.pane.categories[] | [.label, .on]]'))" state_is '[.pane.categories[] | .label] == ["YouTube", "Social", "Adult", "Gambling"] and all(.pane.categories[]; (.on | type) == "boolean")'
 until_ok 7000 state_is '.error == ""'
 echo "dots-dns: router unreachable (ssh exit 255)" >"$DOTS_DEV_DIR/dns-fail"
-wtype 2
-check "a refused 2 draws router unreachable (ssh exit 255) in $danger ($(dns_state | jq -c '[.error, .errorColor]'))" until_ok 3000 state_is --arg c "$danger" '.error == "router unreachable (ssh exit 255)" and .errorColor == $c'
+wtype 4
+check "a refused 4 draws router unreachable (ssh exit 255) in $danger ($(dns_state | jq -c '[.error, .errorColor]'))" until_ok 3000 state_is --arg c "$danger" '.error == "router unreachable (ssh exit 255)" and .errorColor == $c'
 idle
-check "and leaves the iPad's YouTube Kids switch as it was, on" state_is '[.pane.categories[].on] == [true, true, true, true, false] and ([.pane.categories[].value] == ["blocked", "blocked", "blocked", "blocked", "allowed"])'
+check "and leaves the iPad's Gambling switch as it was, on" state_is '[.pane.categories[].on] == [true, true, true, true] and ([.pane.categories[].value] == ["blocked", "blocked", "blocked", "blocked"])'
 close_dns
 
 # Names from a state file anyone on the network can write: a newline, a bidi override, an escape sequence, an empty name and 200 characters.

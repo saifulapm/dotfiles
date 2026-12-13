@@ -12,10 +12,9 @@ const STATE = join(env.HOME, '.local', 'state', 'dns-helper');
 const SESSION = join(STATE, 'session');
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-// The service has no YouTube module, so YouTube is custom rules. The YouTube app plays from the servers YouTube Kids streams from, so blocking YouTube blocks those too, and YouTube Kids with it.
+// The service has no YouTube module, so YouTube is custom rules. The YouTube app and YouTube Kids play from the same servers, so YouTube is one category that blocks both.
 const YT_OWN = ['||youtube.com^', '||youtu.be^', '||youtube-nocookie.com^'];
-const YT_KIDS = ['||youtubekids.com^'];
-const YT_SHARED = ['||googlevideo.com^', '||ytimg.com^', '||youtubei.googleapis.com^'];
+const YT_RULES = [...YT_OWN, '||youtubekids.com^', '||googlevideo.com^', '||ytimg.com^', '||youtubei.googleapis.com^'];
 const MODULES = { social: 'social-apps', adult: 'adult-content', gambling: 'gambling' };
 
 // A failure's message names the step and the HTTP code only, never a token, an account id or a device id.
@@ -142,7 +141,7 @@ async function devices(acct) {
 
 function categories(dev) {
   const rules = Array.isArray(dev.custom_rules) ? dev.custom_rules : [];
-  const on = { youtube: YT_OWN.every((r) => rules.includes(r)), youtube_kids: YT_KIDS.every((r) => rules.includes(r)) };
+  const on = { youtube: YT_OWN.every((r) => rules.includes(r)) };
   for (const [cat, mod] of Object.entries(MODULES)) on[cat] = (dev.policy_modules || {})[mod] === true;
   return on;
 }
@@ -279,8 +278,7 @@ function kidBlocks(log, now) {
 }
 
 function routerRows(sections, now) {
-  const [dhcp, firewall, log, allowFile, , kidsFlag] = sections;
-  const kidsAllowed = kidsFlag.trim() === 'allowed';
+  const [dhcp, firewall, log, allowFile] = sections;
   const ipsets = uciShow(firewall).filter((s) => s.type === 'ipset');
   const set = (name) => new Set(ipsets.filter((s) => (s.o.name || [])[0] === name).flatMap((s) => s.o.entry || []).map((e) => e.toLowerCase()));
   const kidIps = set('kid');
@@ -295,7 +293,7 @@ function routerRows(sections, now) {
       const ip = IPV4.test(h.ip) ? h.ip : null;
       const kid = kidMacs.has(h.mac) || (ip !== null && kidIps.has(ip));
       const blocks = (ip && recent.get(ip)) || [];
-      return { key: 'router:' + h.mac, name: h.name, path: 'router', kid, categories: { youtube: kid, youtube_kids: kid && !kidsAllowed, social: kid, adult: kid, gambling: kid }, open_until: null, allow: kid ? allow : [], last_block: blocks.length ? blocks[0].at : null, blocks, ip, mac: h.mac };
+      return { key: 'router:' + h.mac, name: h.name, path: 'router', kid, categories: { youtube: kid, social: kid, adult: kid, gambling: kid }, open_until: null, allow: kid ? allow : [], last_block: blocks.length ? blocks[0].at : null, blocks, ip, mac: h.mac };
     });
 }
 
@@ -316,7 +314,7 @@ function leaseRows(text, listed) {
 // Each section starts on a marker line made fresh per read, so text on the router cannot fake one.
 async function routerRead(asOf) {
   const mark = '@@' + randomBytes(8).toString('hex');
-  const parts = ['date +%s', 'uci show dhcp', 'uci show firewall', 'tail -n 2000 "$R/tmp/dns-shield/kid.log" 2>/dev/null', 'cat "$R/etc/dns-shield/allow" 2>/dev/null', 'cat "$R/tmp/dhcp.leases" 2>/dev/null', '[ -e "$R/etc/dns-shield/youtube-kids-allowed" ] && echo allowed'];
+  const parts = ['date +%s', 'uci show dhcp', 'uci show firewall', 'tail -n 2000 "$R/tmp/dns-shield/kid.log" 2>/dev/null', 'cat "$R/etc/dns-shield/allow" 2>/dev/null', 'cat "$R/tmp/dhcp.leases" 2>/dev/null'];
   const script = ['R=${DOTS_DNS_ROUTER_ROOT:-}', ...parts.flatMap((p) => [`echo ${mark}`, p]), `echo ${mark}`].join('\n') + '\n';
   let error;
   try {
@@ -324,10 +322,10 @@ async function routerRead(asOf) {
     const sections = r.stdout.split(mark + '\n').slice(1);
     const now = Number(sections[0]);
     if (r.code === 0 && sections.length === parts.length + 1 && now > 0) {
-      const out = { as_of: asOf, youtube_kids_allowed: sections[6].trim() === 'allowed', devices: routerRows(sections.slice(1), now) };
+      const out = { as_of: asOf, devices: routerRows(sections.slice(1), now) };
       mkdirSync(CACHE, { recursive: true });
       save(join(CACHE, 'router.json'), JSON.stringify(out));
-      return { ok: true, as_of: out.as_of, error: null, youtube_kids_allowed: out.youtube_kids_allowed, devices: out.devices, leases: leaseRows(sections[5], out.devices) };
+      return { ok: true, as_of: out.as_of, error: null, devices: out.devices, leases: leaseRows(sections[5], out.devices) };
     }
     error = r.code === 0 ? 'router read failed (unexpected answer)' : `router unreachable (ssh exit ${r.code === null ? 'killed' : r.code})`;
   } catch (e) {
@@ -339,7 +337,7 @@ async function routerRead(asOf) {
     cached = JSON.parse(readFileSync(join(CACHE, 'router.json'), 'utf8'));
   } catch {}
   const ok = cached && Array.isArray(cached.devices);
-  return { ok: false, as_of: ok ? cached.as_of : null, error, youtube_kids_allowed: !!ok && cached.youtube_kids_allowed === true, devices: ok ? cached.devices : [] };
+  return { ok: false, as_of: ok ? cached.as_of : null, error, devices: ok ? cached.devices : [] };
 }
 
 async function state() {
@@ -361,7 +359,7 @@ async function state() {
     const until = open.get(d.key);
     if (!until || until <= Date.now() / 1000 || d.kid) continue;
     d.open_until = until;
-    d.categories = d.path === 'router' ? { youtube: true, youtube_kids: !out.router.youtube_kids_allowed, social: true, adult: true, gambling: true } : kept(d.key.slice('carried:'.length));
+    d.categories = d.path === 'router' ? { youtube: true, social: true, adult: true, gambling: true } : kept(d.key.slice('carried:'.length));
   }
   const text = JSON.stringify(out) + '\n';
   mkdirSync(CACHE, { recursive: true });
@@ -402,17 +400,10 @@ async function profile(id) {
   return path + '\n';
 }
 
-const CATS = ['youtube', 'youtube_kids', 'social', 'adult', 'gambling'];
+const CATS = ['youtube', 'social', 'adult', 'gambling'];
 
 function setCategory(dev, cat, on) {
-  const rules = dev.custom_rules;
-  if (cat === 'youtube' || cat === 'youtube_kids') {
-    const now = categories(dev);
-    const yt = cat === 'youtube' ? on : now.youtube;
-    const kids = cat === 'youtube_kids' ? on : now.youtube_kids;
-    const all = [...YT_OWN, ...YT_KIDS, ...YT_SHARED];
-    dev.custom_rules = [...rules.filter((r) => !all.includes(r)), ...(yt ? YT_OWN : []), ...(kids ? YT_KIDS : []), ...(yt ? YT_SHARED : [])];
-  }
+  if (cat === 'youtube') dev.custom_rules = [...dev.custom_rules.filter((r) => !YT_RULES.includes(r)), ...(on ? YT_RULES : [])];
   else dev.policy_modules = { ...dev.policy_modules, [MODULES[cat]]: on };
 }
 
@@ -449,7 +440,7 @@ function kept(id) {
   try {
     k = JSON.parse(readFileSync(kidFile(id), 'utf8'));
   } catch {}
-  if (!k || !CATS.some((c) => k[c] === true)) return { youtube: true, youtube_kids: true, social: true, adult: true, gambling: true };
+  if (!k || !CATS.some((c) => k[c] === true)) return { youtube: true, social: true, adult: true, gambling: true };
   return Object.fromEntries(CATS.map((c) => [c, k[c] === true]));
 }
 
@@ -461,7 +452,7 @@ function allowCarried(id, domain, on) {
   });
 }
 
-const ROUTER_FAIL = { 3: 'the router has no reservation for that device', 4: 'the router has no kid and kid_mac ipsets', 5: 'router write failed (uci commit)', 6: 'router write failed (nft)', 7: 'router write failed (dns-shield reload)', 8: 'that device is already listed', 9: 'the router has no lease for that device', 10: 'router write failed (dnsmasq reload)', 11: 'the router has no kid_block ipset' };
+const ROUTER_FAIL = { 3: 'the router has no reservation for that device', 4: 'the router has no kid and kid_mac ipsets', 5: 'router write failed (uci commit)', 6: 'router write failed (nft)', 7: 'router write failed (dns-shield reload)', 8: 'that device is already listed', 9: 'the router has no lease for that device', 10: 'router write failed (dnsmasq reload)' };
 
 async function writeRouter(lines) {
   const r = await ssh(['R=${DOTS_DNS_ROUTER_ROOT:-}', ...lines].join('\n') + '\n');
@@ -495,27 +486,6 @@ function kidRouter(mac, on) {
     'done',
     '[ -n "$k" ] && [ -n "$km" ] || exit 4',
     ...change,
-  ]);
-}
-
-// YouTube Kids is one router setting (ruling 58KWPAQA): the flag file steers the Kid resolver, and googlevideo.com leaves the drop set while it is allowed.
-function youtubeKidsRouter(block) {
-  const change = block
-    ? ['rm -f "$R/etc/dns-shield/youtube-kids-allowed"', 'uci del_list "dhcp.@ipset[$s].domain=googlevideo.com"', 'uci add_list "dhcp.@ipset[$s].domain=googlevideo.com"']
-    : ['mkdir -p "$R/etc/dns-shield"', 'touch "$R/etc/dns-shield/youtube-kids-allowed"', 'uci del_list "dhcp.@ipset[$s].domain=googlevideo.com"'];
-  return writeRouter([
-    's=',
-    'i=0',
-    'while n=$(uci -q get "dhcp.@ipset[$i].name"); do',
-    '  case " $n " in *" kid_block "*) s=$i ;; esac',
-    '  i=$((i + 1))',
-    'done',
-    '[ -n "$s" ] || exit 11',
-    ...change,
-    'uci commit dhcp || exit 5',
-    ...(block ? [] : ['nft flush set inet fw4 kid_block || exit 6']),
-    '"$R/etc/init.d/dnsmasq" reload || exit 10',
-    '"$R/etc/init.d/dns-shield" reload || exit 7',
   ]);
 }
 
@@ -627,7 +597,7 @@ async function addDevice(mac, name) {
   await kidRouter(mac, true);
 }
 
-const USAGE = 'usage: dots-dns state [--cached] | profiles | profile <key> | kid <key> on|off | category <key> youtube|youtube_kids|social|adult|gambling on|off | allow|unallow <key> <domain> | open <key> 30m|2h | reconcile | leases | add <mac> <name>';
+const USAGE = 'usage: dots-dns state [--cached] | profiles | profile <key> | kid <key> on|off | category <key> youtube|social|adult|gambling on|off | allow|unallow <key> <domain> | open <key> 30m|2h | reconcile | leases | add <mac> <name>';
 
 function usage(why = USAGE) {
   process.stderr.write((why === USAGE ? '' : 'dots-dns: ') + why + '\n');
@@ -675,10 +645,10 @@ async function write(verb, args) {
     if (!secs) usage();
     run = () => openDevice(key, args[0], secs);
   } else if (verb === 'category') {
-    if (key.path === 'router' && args[1] !== 'youtube_kids') usage('router devices carry one Kid policy');
+    if (key.path === 'router') usage('router devices carry one Kid policy');
     if (!CATS.includes(args[1])) usage();
     const on = onOff(args[2]);
-    run = () => (key.path === 'router' ? youtubeKidsRouter(on) : writeCarried(key.id, (dev) => setCategory(dev, args[1], on)));
+    run = () => writeCarried(key.id, (dev) => setCategory(dev, args[1], on));
   } else {
     const domain = normalize(args[1]);
     const on = verb === 'allow';

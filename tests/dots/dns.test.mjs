@@ -254,9 +254,9 @@ test('state lists each carried device with its categories, Kid, allow list and b
   assert.ok(out.as_of >= before && out.as_of <= before + 5, String(out.as_of));
   assert.deepEqual(out.carried, { ok: true, error: null });
   assert.deepEqual(carried(out), [
-    row('carried:dev00phone', "Saiful's iPhone", true, { youtube: true, youtube_kids: true, social: true, adult: true, gambling: false }, ['wikipedia.org']),
-    row('carried:dev00ipad', 'iPad', true, { youtube: false, youtube_kids: false, social: false, adult: true, gambling: true }, ['scratch.mit.edu', 'wikipedia.org']),
-    row('carried:dev00wife', "Wife's iPhone", false, { youtube: false, youtube_kids: false, social: false, adult: false, gambling: false }, []),
+    row('carried:dev00phone', "Saiful's iPhone", true, { youtube: true, social: true, adult: true, gambling: false }, ['wikipedia.org']),
+    row('carried:dev00ipad', 'iPad', true, { youtube: false, social: false, adult: true, gambling: true }, ['scratch.mit.edu', 'wikipedia.org']),
+    row('carried:dev00wife', "Wife's iPhone", false, { youtube: false, social: false, adult: false, gambling: false }, []),
   ]);
   assert.equal(readFileSync(join(ctx.config, 'account'), 'utf8').trim(), 'acct0001');
   assert.deepEqual(
@@ -353,7 +353,7 @@ test('uBlockDNS down still prints state, with carried not ok and an error line',
 
 const routerRows = (out) => out.devices.filter((d) => d.path === 'router');
 const ROUTER_KEYS = ['router:02:00:00:00:00:01', 'router:02:00:00:00:00:21', 'router:02:00:00:00:00:02', 'router:02:00:00:00:00:18', 'router:02:00:00:00:00:1b'];
-const ALL = (on) => ({ youtube: on, youtube_kids: on, social: on, adult: on, gambling: on });
+const ALL = (on) => ({ youtube: on, social: on, adult: on, gambling: on });
 const routerRow = (name, mac, ip, kid, blocks = []) => ({ key: 'router:' + mac, name, path: 'router', kid, categories: ALL(kid), open_until: null, allow: kid ? ['khanacademy.org'] : [], last_block: blocks.length ? blocks[0].at : null, blocks, ip, mac });
 const ROUTER_ROWS = [
   routerRow('nuc', '02:00:00:00:00:01', '192.168.0.102', false),
@@ -379,13 +379,13 @@ test('state lists the router reservations after the carried devices, with one ss
   const s = await stub(t);
   const ctx = scratch(t, s.url);
   const out = await state(ctx);
-  assert.deepEqual(out.router, { ok: true, as_of: out.as_of, error: null, youtube_kids_allowed: false });
+  assert.deepEqual(out.router, { ok: true, as_of: out.as_of, error: null });
   assert.deepEqual(out.devices.map((d) => d.key), ['carried:dev00phone', 'carried:dev00ipad', 'carried:dev00wife', ...ROUTER_KEYS]);
   assert.deepEqual(routerRows(out), ROUTER_ROWS);
   // The router's host key is kept in the file dots-dns-router uses, since BatchMode cannot ask about an unknown key.
   const known = join(ctx.home, '.local', 'state', 'dns-helper', 'router_known_hosts');
   assert.deepEqual(sshLog(ctx), [['-i', join(ctx.home, '.ssh', 'router'), '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'StrictHostKeyChecking=accept-new', '-o', `UserKnownHostsFile=${known}`, 'root@192.168.0.1', 'sh', '-s']]);
-  assert.deepEqual(JSON.parse(readFileSync(join(ctx.cache, 'router.json'), 'utf8')), { as_of: out.as_of, youtube_kids_allowed: false, devices: ROUTER_ROWS });
+  assert.deepEqual(JSON.parse(readFileSync(join(ctx.cache, 'router.json'), 'utf8')), { as_of: out.as_of, devices: ROUTER_ROWS });
 });
 
 test('router names are one-lined and stripped of controls and bidi marks', async (t) => {
@@ -404,7 +404,7 @@ test('an unreachable router serves the last good read with its own as_of', async
   writeFileSync(join(ctx.cache, 'router.json'), JSON.stringify({ as_of: 1792600000, devices: ROUTER_ROWS.slice(0, 2) }));
   writeFileSync(join(ctx.ctl, 'ssh-down'), '');
   const out = await state(ctx);
-  assert.deepEqual(out.router, { ok: false, as_of: 1792600000, error: 'router unreachable (ssh exit 255)', youtube_kids_allowed: false });
+  assert.deepEqual(out.router, { ok: false, as_of: 1792600000, error: 'router unreachable (ssh exit 255)' });
   assert.deepEqual(routerRows(out), ROUTER_ROWS.slice(0, 2));
   assert.deepEqual(out.carried, { ok: true, error: null });
   assert.equal(carried(out).length, 3);
@@ -416,7 +416,7 @@ test('an unreachable router with nothing cached gives no router rows', async (t)
   const ctx = scratch(t, s.url);
   writeFileSync(join(ctx.ctl, 'ssh-down'), '');
   const out = await state(ctx);
-  assert.deepEqual(out.router, { ok: false, as_of: null, error: 'router unreachable (ssh exit 255)', youtube_kids_allowed: false });
+  assert.deepEqual(out.router, { ok: false, as_of: null, error: 'router unreachable (ssh exit 255)' });
   assert.deepEqual(routerRows(out), []);
   assert.equal(carried(out).length, 3);
 });
@@ -454,7 +454,7 @@ test('kid off remembers the categories it turns off and kid on brings back exact
   const s = await stub(t);
   const ctx = scratch(t, s.url);
   await ok(ctx, 'kid', 'carried:dev00ipad', 'off');
-  assert.deepEqual(JSON.parse(readFileSync(join(ctx.state, 'kid-dev00ipad.json'), 'utf8')), { youtube: false, youtube_kids: false, social: false, adult: true, gambling: true });
+  assert.deepEqual(JSON.parse(readFileSync(join(ctx.state, 'kid-dev00ipad.json'), 'utf8')), { youtube: false, social: false, adult: true, gambling: true });
   assert.deepEqual(ipad(s).custom_rules, ['||mask.icloud.com^', '@@||scratch.mit.edu^', '||mask-h2.icloud.com^', '||ads.example.net^', '@@||wikipedia.org^']);
   assert.deepEqual(ipad(s).policy_modules, { 'social-apps': false, 'adult-content': false, gambling: false, dating: true });
   await ok(ctx, 'kid', 'carried:dev00ipad', 'on');
@@ -575,7 +575,7 @@ test('open turns Kid off, keeps a deadline and starts a timer that reconciles, a
   const row = (await state(ctx)).devices.find((d) => d.key === 'carried:dev00ipad');
   assert.equal(row.open_until, until);
   assert.equal(row.kid, false);
-  assert.deepEqual(row.categories, { youtube: false, youtube_kids: false, social: false, adult: true, gambling: true });
+  assert.deepEqual(row.categories, { youtube: false, social: false, adult: true, gambling: true });
 });
 
 test('open again restarts the deadline and the timer with the new length', async (t) => {
@@ -587,7 +587,7 @@ test('open again restarts the deadline and the timer with the new length', async
   const log = systemd(ctx);
   assert.ok(log.some((c) => c[0] === 'systemctl' && c.includes('stop') && c.includes(unitFor('carried:dev00ipad') + '.timer')));
   assert.ok(log.filter((c) => c[0] === 'systemd-run').at(-1).includes(`--on-calendar=${calendar(deadline(ctx, 'carried:dev00ipad'))}`));
-  assert.deepEqual(JSON.parse(readFileSync(join(ctx.state, 'kid-dev00ipad.json'), 'utf8')), { youtube: false, youtube_kids: false, social: false, adult: true, gambling: true });
+  assert.deepEqual(JSON.parse(readFileSync(join(ctx.state, 'kid-dev00ipad.json'), 'utf8')), { youtube: false, social: false, adult: true, gambling: true });
 });
 
 test('reconcile brings Kid back for a passed deadline and leaves a running one', async (t) => {
@@ -706,62 +706,31 @@ test('state --cached prints the last full state without a request or an ssh', as
   assert.equal(readFileSync(join(ctx.ctl, 'ssh.log'), 'utf8'), sshCalls);
 });
 
-// The YouTube app plays from the servers YouTube Kids streams from, so blocking YouTube blocks them too, and YouTube Kids with it.
-const OWN = ['||youtube.com^', '||youtu.be^', '||youtube-nocookie.com^'];
-const KIDS = ['||youtubekids.com^'];
-const SHARED = ['||googlevideo.com^', '||ytimg.com^', '||youtubei.googleapis.com^'];
-const others = (rules) => rules.filter((r) => ![...OWN, ...KIDS, ...SHARED].includes(r));
+// The YouTube app and YouTube Kids play from the same servers, so YouTube is one category that blocks both.
+const YT = ['||youtube.com^', '||youtu.be^', '||youtube-nocookie.com^', '||youtubekids.com^', '||googlevideo.com^', '||ytimg.com^', '||youtubei.googleapis.com^'];
 
-test('blocking YouTube blocks the shared servers too, so the YouTube app cannot play', async (t) => {
+test('YouTube on blocks YouTube, YouTube Kids and their servers, and off takes every YouTube rule out', async (t) => {
   const s = await stub(t);
+  const before = ipad(s).custom_rules.filter((r) => !YT.includes(r));
+  ipad(s).custom_rules = [...before, '||youtubekids.com^'];
   const ctx = scratch(t, s.url);
-  const before = others(ipad(s).custom_rules);
-  await ok(ctx, 'category', 'carried:dev00ipad', 'youtube', 'on');
-  assert.deepEqual(ipad(s).custom_rules, [...before, ...OWN, ...SHARED]);
-  await ok(ctx, 'category', 'carried:dev00ipad', 'youtube_kids', 'on');
-  assert.deepEqual(ipad(s).custom_rules, [...before, ...OWN, ...KIDS, ...SHARED]);
   await ok(ctx, 'category', 'carried:dev00ipad', 'youtube', 'off');
-  assert.deepEqual(ipad(s).custom_rules, [...before, ...KIDS]);
+  assert.deepEqual(ipad(s).custom_rules, before);
+  await ok(ctx, 'category', 'carried:dev00ipad', 'youtube', 'on');
+  assert.deepEqual(ipad(s).custom_rules, [...before, ...YT]);
   const row = (await state(ctx)).devices.find((d) => d.key === 'carried:dev00ipad');
-  assert.equal(row.categories.youtube, false);
-  assert.equal(row.categories.youtube_kids, true);
+  assert.deepEqual(Object.keys(row.categories), ['youtube', 'social', 'adult', 'gambling']);
+  assert.equal(row.categories.youtube, true);
+  assert.equal((await run(ctx, 'category', 'carried:dev00ipad', 'youtube_kids', 'on')).status, 2);
 });
 
-test('a device with v1 whole YouTube group reads both YouTube and YouTube Kids on', async (t) => {
+test('a device with v1 whole YouTube group reads YouTube on, and a router row takes no category', async (t) => {
   const s = await stub(t);
   ipad(s).custom_rules = [...ipad(s).custom_rules.filter((r) => r !== '||youtube.com^'), '||youtube.com^', '||youtu.be^', '||googlevideo.com^', '||ytimg.com^', '||youtubekids.com^', '||youtube-nocookie.com^', '||youtubei.googleapis.com^'];
   const ctx = scratch(t, s.url);
   const row = (await state(ctx)).devices.find((d) => d.key === 'carried:dev00ipad');
   assert.equal(row.categories.youtube, true);
-  assert.equal(row.categories.youtube_kids, true);
-  const r = await run(ctx, 'category', 'router:02:00:00:00:00:21', 'social', 'off');
-  assert.equal(r.status, 2);
-});
-
-// On the router YouTube Kids is one shared setting (ruling 58KWPAQA): a flag file for the Kid resolver, and googlevideo.com in or out of the drop set.
-const withDropSet = () => ({ ...structuredClone(UCI), dhcp: [...structuredClone(UCI.dhcp), { '.type': 'ipset', name: ['kid_block'], domain: ['facebook.com', 'googlevideo.com'] }] });
-const dropDomains = (ctx) => JSON.parse(readFileSync(join(ctx.ctl, 'router', 'uci.json'), 'utf8')).dhcp.find((x) => x['.type'] === 'ipset').domain;
-
-test('YouTube Kids on a router row flips the shared router setting and every Kid router row reads it', async (t) => {
-  const s = await stub(t);
-  const ctx = scratch(t, s.url, { uci: withDropSet() });
-  const flag = join(ctx.ctl, 'router', 'etc', 'dns-shield', 'youtube-kids-allowed');
-  let rows = (await state(ctx)).devices.filter((d) => d.path === 'router' && d.kid);
-  assert.ok(rows.length >= 2 && rows.every((d) => d.categories.youtube_kids === true));
-  await ok(ctx, 'category', 'router:02:00:00:00:00:21', 'youtube_kids', 'off');
-  assert.ok(existsSync(flag));
-  assert.deepEqual(dropDomains(ctx), ['facebook.com']);
-  const log = routerLog(ctx);
-  for (const c of [['uci', 'commit', 'dhcp'], ['nft', 'flush', 'set', 'inet', 'fw4', 'kid_block'], ['dnsmasq', 'reload'], ['dns-shield', 'reload']]) assert.ok(log.some((l) => JSON.stringify(l) === JSON.stringify(c)), JSON.stringify(c));
-  const out = await state(ctx);
-  assert.equal(out.router.youtube_kids_allowed, true);
-  rows = out.devices.filter((d) => d.path === 'router' && d.kid);
-  assert.ok(rows.every((d) => d.categories.youtube_kids === false && d.categories.youtube === true));
-  await ok(ctx, 'category', 'router:02:00:00:00:00:18', 'youtube_kids', 'on');
-  assert.ok(!existsSync(flag));
-  assert.deepEqual(dropDomains(ctx), ['facebook.com', 'googlevideo.com']);
-  assert.equal((await state(ctx)).router.youtube_kids_allowed, false);
-  assert.equal((await run(ctx, 'category', 'router:02:00:00:00:00:21', 'social', 'off')).status, 2);
+  for (const cat of ['youtube', 'social']) assert.equal((await run(ctx, 'category', 'router:02:00:00:00:00:21', cat, 'off')).status, 2);
 });
 
 // A passed deadline that reconcile could not end must not read as a running open, or the card would count down from below zero and re-read every second.

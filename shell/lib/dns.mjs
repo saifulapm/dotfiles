@@ -5,7 +5,7 @@ import { CONTROL } from './clean.mjs';
 // Names come from the uBlockDNS API, the router's reservations and its DHCP leases, which anyone on the network can set, so each is one line with no control characters; the card elides it.
 const clean = (s) => line(String(s == null ? '' : s).replace(CONTROL, ' '));
 
-const CATEGORIES = [['youtube', 'YouTube'], ['youtube_kids', 'YouTube Kids'], ['social', 'Social'], ['adult', 'Adult'], ['gambling', 'Gambling']];
+const CATEGORIES = [['youtube', 'YouTube'], ['social', 'Social'], ['adult', 'Adult'], ['gambling', 'Gambling']];
 
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -109,8 +109,6 @@ export function paneOf(d) {
     name: d.name,
     categories: shown ? d.categories.map((c) => ({ n: c.n, key: c.key, label: c.label, value: timed(d) ? 'paused' : c.on ? 'blocked' : 'allowed', on: !timed(d) && c.on })) : [],
     until: timed(d) ? `Open until ${timeOf(d.openUntil)}` : '',
-    // A router's YouTube Kids is one setting that every home-router device shares.
-    shared: d.path === 'router' && shown ? 'shared by every home-router device' : '',
     allow: shown ? d.allow : [],
     blocks: d.blocks,
   };
@@ -118,10 +116,10 @@ export function paneOf(d) {
 
 export const kidArgs = (d) => (d.dim ? null : ['kid', d.key, d.kid ? 'off' : 'on']);
 
-// Router devices carry one Kid policy, so 1-5 flip a category on a carried KID device; on a Kid router row only YouTube Kids flips, for every router device at once.
+// Router devices carry one Kid policy, so 1-4 flip a category on a carried KID device only.
 export function categoryArgs(d, n) {
   const c = d.categories[n - 1];
-  if (!c || !d.kid || d.dim || (d.path !== 'carried' && c.key !== 'youtube_kids')) return null;
+  if (!c || !d.kid || d.dim || d.path !== 'carried') return null;
   return ['category', d.key, c.key, c.on ? 'off' : 'on'];
 }
 

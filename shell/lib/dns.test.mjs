@@ -8,10 +8,10 @@ process.env.TZ = 'Asia/Dhaka';
 // 2026-10-22 15:12 in Dhaka.
 const NOW = Date.parse('2026-10-22T09:12:00Z');
 const S = NOW / 1000;
-const cats = (y, k, s, a, g) => ({ youtube: y, youtube_kids: k, social: s, adult: a, gambling: g });
-const device = (o) => Object.assign({ path: 'carried', kid: false, categories: cats(false, false, false, false, false), open_until: null, allow: [], last_block: null, blocks: [], ip: null, mac: null }, o);
+const cats = (y, s, a, g) => ({ youtube: y, social: s, adult: a, gambling: g });
+const device = (o) => Object.assign({ path: 'carried', kid: false, categories: cats(false, false, false, false), open_until: null, allow: [], last_block: null, blocks: [], ip: null, mac: null }, o);
 const router = (n, name, kid, last) =>
-  device({ key: `router:02:00:00:00:00:0${n}`, name, path: 'router', kid, categories: cats(kid, kid, kid, kid, kid), allow: kid ? ['wikipedia.org'] : [], last_block: last, blocks: last ? [{ domain: 'tiktok.com', at: last }] : [], ip: `192.168.0.10${n}`, mac: `02:00:00:00:00:0${n}` });
+  device({ key: `router:02:00:00:00:00:0${n}`, name, path: 'router', kid, categories: cats(kid, kid, kid, kid), allow: kid ? ['wikipedia.org'] : [], last_block: last, blocks: last ? [{ domain: 'tiktok.com', at: last }] : [], ip: `192.168.0.10${n}`, mac: `02:00:00:00:00:0${n}` });
 const sample = (over) => ({
   as_of: S,
   carried: { ok: true, error: null },
@@ -22,7 +22,7 @@ const sample = (over) => ({
       key: 'carried:dev00ipad',
       name: 'iPad',
       kid: true,
-      categories: cats(true, false, true, true, false),
+      categories: cats(true, true, true, false),
       allow: ['khanacademy.org', 'wikipedia.org'],
       last_block: S - 120,
       blocks: [{ domain: 'youtube.com', at: S - 120 }, { domain: 'i.ytimg.com', at: S - 125 }, { domain: 'tiktok.com', at: S - 3700 }],
@@ -73,18 +73,16 @@ test('the groups read as capitals with their count', () => {
   assert.deepEqual(groups.map((g) => dnsLook(artboard()).group(g)), [{ text: 'CARRIED PROFILE · 3' }, { text: 'HOME ROUTER · 5' }]);
 });
 
-test("a carried Kid device's tile: the five categories with YouTube Kids and Gambling allowed, its allow list and recent blocks", () => {
+test("a carried Kid device's tile: the four categories with Gambling allowed, its allow list and recent blocks", () => {
   assert.deepEqual(paneOf(at(view(), 'carried:dev00ipad')), {
     name: 'iPad',
     categories: [
       { n: 1, key: 'youtube', label: 'YouTube', value: 'blocked', on: true },
-      { n: 2, key: 'youtube_kids', label: 'YouTube Kids', value: 'allowed', on: false },
-      { n: 3, key: 'social', label: 'Social', value: 'blocked', on: true },
-      { n: 4, key: 'adult', label: 'Adult', value: 'blocked', on: true },
-      { n: 5, key: 'gambling', label: 'Gambling', value: 'allowed', on: false },
+      { n: 2, key: 'social', label: 'Social', value: 'blocked', on: true },
+      { n: 3, key: 'adult', label: 'Adult', value: 'blocked', on: true },
+      { n: 4, key: 'gambling', label: 'Gambling', value: 'allowed', on: false },
     ],
     until: '',
-    shared: '',
     allow: ['khanacademy.org', 'wikipedia.org'],
     blocks: [{ domain: 'youtube.com', age: '2 min' }, { domain: 'i.ytimg.com', age: '2 min' }, { domain: 'tiktok.com', age: '1 h' }],
   });
@@ -96,24 +94,16 @@ test("an OPEN device's tile shows its recent blocks and nothing else", () => {
     name: "Wife's iPhone",
     categories: [],
     until: '',
-    shared: '',
     allow: [],
     blocks: [{ domain: 'reddit.com', age: '10 min' }],
   });
 });
 
-test("a router Kid device's tile blocks all five categories and shows the shared allow list", () => {
+test("a router Kid device's tile blocks all four categories and shows the shared allow list", () => {
   const pane = paneOf(at(view(), 'router:02:00:00:00:00:04'));
   assert.equal(pane.name, "Sister's phone");
-  assert.deepEqual(pane.categories.map((c) => `${c.label} ${c.value}`), ['YouTube blocked', 'YouTube Kids blocked', 'Social blocked', 'Adult blocked', 'Gambling blocked']);
+  assert.deepEqual(pane.categories.map((c) => `${c.label} ${c.value}`), ['YouTube blocked', 'Social blocked', 'Adult blocked', 'Gambling blocked']);
   assert.deepEqual(pane.allow, ['wikipedia.org']);
-  assert.equal(pane.shared, 'shared by every home-router device');
-});
-
-test("a router allowing YouTube Kids reads it allowed on every Kid router row's tile", () => {
-  const off = { categories: { youtube: true, youtube_kids: false, social: true, adult: true, gambling: true } };
-  const v = view({ 'router:02:00:00:00:00:04': off, 'router:02:00:00:00:00:05': off });
-  assert.deepEqual(['router:02:00:00:00:00:04', 'router:02:00:00:00:00:05'].map((k) => paneOf(at(v, k)).categories[1].value), ['allowed', 'allowed']);
 });
 
 test('space turns Kid off on a KID device and on on an OPEN one', () => {
@@ -123,21 +113,17 @@ test('space turns Kid off on a KID device and on on an OPEN one', () => {
   assert.deepEqual(kidArgs(at(v, 'router:02:00:00:00:00:04')), ['kid', 'router:02:00:00:00:00:04', 'off']);
 });
 
-test('1-5 flip a category on a carried KID device; on a Kid router row only 2 does, the one YouTube Kids setting every router device shares', () => {
+test('1-4 flip a category on a carried KID device and none on a router row, which carries one Kid policy', () => {
   const v = view();
   const ipad = at(v, 'carried:dev00ipad');
-  assert.deepEqual([1, 2, 5].map((n) => categoryArgs(ipad, n)), [
+  assert.deepEqual([1, 4].map((n) => categoryArgs(ipad, n)), [
     ['category', 'carried:dev00ipad', 'youtube', 'off'],
-    ['category', 'carried:dev00ipad', 'youtube_kids', 'on'],
     ['category', 'carried:dev00ipad', 'gambling', 'on'],
   ]);
   assert.equal(categoryArgs(at(v, 'carried:dev00wife'), 1), null);
   const sister = at(v, 'router:02:00:00:00:00:04');
-  assert.deepEqual([1, 2, 3, 4, 5].map((n) => categoryArgs(sister, n)), [null, ['category', 'router:02:00:00:00:00:04', 'youtube_kids', 'off'], null, null, null]);
-  assert.equal(categoryArgs(at(v, 'router:02:00:00:00:00:01'), 2), null);
-  assert.equal(categoryArgs(at(dnsView(JSON.stringify(down()), NOW), 'router:02:00:00:00:00:04'), 2), null);
-  assert.equal(paneOf(ipad).shared, '');
-  assert.equal(categoryArgs(ipad, 6), null);
+  assert.deepEqual([1, 2, 3, 4].map((n) => categoryArgs(sister, n)), [null, null, null, null]);
+  assert.equal(categoryArgs(ipad, 5), null);
 });
 
 test('a adds a typed domain, one-lined, on a KID device only, and an empty one adds nothing', () => {
@@ -182,7 +168,7 @@ test('a timed open reads mm:ss in its chip and counts down from the clock', () =
 test("a timed open's tile: its categories paused and off, the open's end and bar, its allow list and blocks", () => {
   const ipad = at(opened(), 'carried:dev00ipad');
   const pane = paneOf(ipad);
-  assert.deepEqual(pane.categories.map((c) => `${c.label} ${c.value} ${c.on}`), ['YouTube paused false', 'YouTube Kids paused false', 'Social paused false', 'Adult paused false', 'Gambling paused false']);
+  assert.deepEqual(pane.categories.map((c) => `${c.label} ${c.value} ${c.on}`), ['YouTube paused false', 'Social paused false', 'Adult paused false', 'Gambling paused false']);
   assert.equal(pane.until, 'Open until 15:36');
   assert.deepEqual(pane.allow, ['khanacademy.org', 'wikipedia.org']);
   // 24:10 of the 30 minutes is about 81%; with more than 30 minutes left the bar is of 2 hours.

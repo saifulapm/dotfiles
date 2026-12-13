@@ -6,7 +6,7 @@ import "lib/dns.mjs" as D
 import "lib/surface.mjs" as S
 import "lib/island-tones.mjs" as T
 
-// DNS Shield drawn inside the island on its fill (board 8): the devices on the left, the cursor device's tile on the right. Space, 1-5, o, O, a and n write through dots-dns, then it reads state again.
+// DNS Shield drawn inside the island on its fill (board 8): the devices on the left, the cursor device's tile on the right. Space, 1-4, o, O, a and n write through dots-dns, then it reads state again.
 Item {
     id: panel
 
@@ -393,7 +393,7 @@ Item {
                 panel.move(-1);
             else if (event.key === Qt.Key_Space)
                 panel.act({ kind: "kid" });
-            else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_5)
+            else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_4)
                 panel.act({ kind: "category", n: event.key - Qt.Key_0 });
             else if (event.key === Qt.Key_O)
                 panel.act({ kind: "open", length: event.text === "O" ? "2h" : "30m" });
@@ -789,9 +789,8 @@ Item {
                             Column {
                                 id: catRow
                                 required property var modelData
-                                readonly property bool hasNote: modelData.key === "youtube_kids" && !!panel.paneView && panel.paneView.shared !== ""
                                 function drawn() {
-                                    return { label: catLabel.text, value: catValue.text, on: catSwitch.on, note: hasNote ? catNote.text : "" };
+                                    return { label: catLabel.text, value: catValue.text, on: catSwitch.on };
                                 }
                                 width: tileColumn.width
                                 Item {
@@ -825,17 +824,6 @@ Item {
                                             on: catRow.modelData.on
                                         }
                                     }
-                                }
-                                // On a router row YouTube Kids is one setting for every home-router device, so a change to it changes them all.
-                                Text {
-                                    id: catNote
-                                    visible: catRow.hasNote
-                                    bottomPadding: 4
-                                    textFormat: Text.PlainText
-                                    text: panel.paneView ? panel.paneView.shared : ""
-                                    color: panel.tones.muted
-                                    font.family: panel.fonts.ui ?? ""
-                                    font.pixelSize: 11
                                 }
                             }
                         }
