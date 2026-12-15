@@ -885,6 +885,11 @@ arch = "all"
 why = "aria2c, the torrent and magnet downloader behind the fish function torrent"
 
 [[package]]
+name = "ImageMagick"
+arch = "all"
+why = "magick, which scales an image for the Read-image preview mod"
+
+[[package]]
 name = "ghostty"
 arch = "all"
 copr = "scottames/ghostty"
