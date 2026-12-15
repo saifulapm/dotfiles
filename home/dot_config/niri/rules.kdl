@@ -61,6 +61,7 @@ window-rule {
 window-rule {
     match app-id="^foot$"
     match app-id="^footclient$"
+    match app-id=r#"^com\.mitchellh\.ghostty$"#
     scroll-factor 1.5
 }
 // The window studio flow opens for a Flow project, through the Playwright extension's connect page, never takes focus as it opens; studio then moves it to a workspace named flow.

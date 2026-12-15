@@ -243,6 +243,24 @@ export function renderFootArgs(t) {
   return footEntries(t).map(([s, k, v]) => `${s}.${k}=${v}`).join('\n') + '\n';
 }
 
+// Ghostty's colours, read through config-file and again on USR2; the ground is clear as foot's is, so both terminals sit on the desk alike.
+export function renderGhostty(t) {
+  const c = t.color;
+  return [
+    `window-theme = ${t.mode}`,
+    `background = ${c.surface}`,
+    'background-opacity = 0',
+    `foreground = ${c.ink}`,
+    ...c.ansi.map((v, i) => `palette = ${i}=${v}`),
+    `cursor-color = ${c.accent}`,
+    `cursor-text = ${c.surface}`,
+    `selection-background = ${c.accent}`,
+    `selection-foreground = ${c.surface}`,
+    `search-background = ${c.ink}`,
+    `search-foreground = ${c.surface}`,
+  ].join('\n') + '\n';
+}
+
 // Written to an open foot's pty, so it recolours without a restart (foot-ctlseqs(7): OSC 4, 10, 11, 12, 17, 19).
 export function renderFootOsc(t) {
   const osc = (body) => `\x1b]${body}\x1b\\`;

@@ -103,6 +103,11 @@ test('the keymap opens Chromium on Mod+B, kak on Mod+E, Files on Mod+Y and the o
   assert.match(binds, /^\s*Mod\+O repeat=false hotkey-overlay-title="[^"]+" \{ toggle-overview; \}$/m);
 });
 
+test('Mod+Return opens foot and Mod+Shift+Return opens Ghostty', () => {
+  assert.match(binds, spawns('Mod+Return', ['dots-foot']));
+  assert.match(binds, spawns('Mod+Shift+Return', ['ghostty', '+new-window']));
+});
+
 const acts = (key, action) => new RegExp(`^\\s*${esc(key)} [^{]*\\{ ${action.replace(/[+.()"]/g, '\\$&')}; \\}$`, 'm');
 
 test('Mod+D toggles Do Not Disturb, Mod+Shift+A clears the notifications and Mod+Shift+Escape opens btop', () => {
@@ -188,6 +193,7 @@ test('picture-in-picture, viewers, Files and Chromium sign-in and sharing window
   assert.match(block(/sign in/), /open-floating true/);
   assert.match(block(/title=r#"\(\?i\)is sharing/), /open-focused false/);
   assert.match(block(/footclient/), /scroll-factor 1\.5/);
+  assert.match(block(/footclient/), /match app-id=r#"\^com\\\.mitchellh\\\.ghostty\$"#/);
 });
 
 // Tiled, scrcpy's phone is stretched to its column. The emulator's phone and its toolbar open under one title, so one rule covers both: it floats neither, and parks what floats by itself, the toolbar, which would sit in the middle of the screen.

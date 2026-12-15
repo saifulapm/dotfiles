@@ -220,6 +220,23 @@ describe('dots colorscheme', { concurrency: true }, () => {
     assert.equal(readFileSync(got, 'utf8'), 'got\n');
   });
 
+  // Ghostty rereads its config, and with it the theme file, on USR2 (its systemd unit's ReloadSignal); this ghostty answers only on a display name of its own.
+  test('a switch sends USR2 to ghostty on this display, so its windows take the new colours', async (t) => {
+    const state = mkdtempSync(join(tmpdir(), 'dots-ghostty-'));
+    t.after(() => rmSync(state, { recursive: true, force: true }));
+    const bin = join(state, 'bin');
+    mkdirSync(bin);
+    const got = join(state, 'usr2');
+    const env = Object.assign(isolated(state), { WAYLAND_DISPLAY: `dots-test-${process.pid}-ghostty` });
+    writeFileSync(join(bin, 'ghostty'), `#!/bin/bash\ntrap 'echo got >${got}; exit 0' USR2\necho ready\nwhile :; do sleep 0.05; done\n`, { mode: 0o755 });
+    const ghostty = spawn(join(bin, 'ghostty'), [], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+    t.after(() => ghostty.kill('SIGKILL'));
+    await new Promise((r) => ghostty.stdout.once('data', r));
+    assert.equal((await run(dots, ['colorscheme', 'artboard'], { env })).status, 0);
+    for (let i = 0; i < 40 && !existsSync(got); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(readFileSync(got, 'utf8'), 'got\n');
+  });
+
   // zathura answers on the session bus as org.pwmt.zathura.PID-<pid>; this busctl stands in for that bus and logs each call, and the nested check drives a real zathura.
   test('a switch has every zathura on the session bus re-source its config', async (t) => {
     const state = mkdtempSync(join(tmpdir(), 'dots-zathura-'));

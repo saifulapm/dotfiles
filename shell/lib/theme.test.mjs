@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateTheme, checkTokens, renderNiri, renderFoot, renderFootArgs, renderFootOsc, contrast } from './theme.mjs';
+import { validateTheme, checkTokens, renderNiri, renderFoot, renderFootArgs, renderFootOsc, renderGhostty, contrast } from './theme.mjs';
 import { loadScheme, schemeNames } from './colorscheme-file.mjs';
 
 const SCHEMES = schemeNames();
@@ -197,6 +197,27 @@ test('foot accepts the home foot.ini with each scheme included', (t) => {
     writeFileSync(join(dir, 'theme.ini'), renderFoot(loadScheme(name)));
     writeFileSync(join(dir, 'foot.ini'), home.replace(/^include=.*$/m, `include=${join(dir, 'theme.ini')}`));
     execFileSync('foot', ['--check-config', '-c', join(dir, 'foot.ini')], { stdio: 'pipe' });
+  }
+});
+
+test('ghostty wears what foot wears: clear ground, ink, the 16 colours, cursor and selection in the accent', () => {
+  const conf = renderGhostty(artboard).split('\n');
+  for (const line of ['window-theme = light', 'background = #FFFFFF', 'background-opacity = 0', `foreground = ${artboard.color.ink}`, `palette = 1=${artboard.color.ansi[1]}`, `palette = 15=${artboard.color.ansi[15]}`, `cursor-color = ${artboard.color.accent}`, 'cursor-text = #FFFFFF', `selection-background = ${artboard.color.accent}`, 'selection-foreground = #FFFFFF']) {
+    assert.ok(conf.includes(line), line);
+  }
+  assert.equal(conf.filter((l) => l.startsWith('palette = ')).length, 16);
+});
+
+test('ghostty accepts the home config with each scheme included', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'dots-ghostty-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const home = readFileSync(new URL('../../home/dot_config/ghostty/config.ghostty', import.meta.url), 'utf8');
+  assert.match(home, /^config-file = \?~\/\.local\/state\/dots\/theme-out\/ghostty\.conf$/m);
+  for (const name of SCHEMES) {
+    writeFileSync(join(dir, 'theme.conf'), renderGhostty(loadScheme(name)));
+    writeFileSync(join(dir, 'config.ghostty'), home.replace(/^config-file = .*$/m, `config-file = ${join(dir, 'theme.conf')}`));
+    const out = execFileSync('ghostty', ['+validate-config', `--config-file=${join(dir, 'config.ghostty')}`], { encoding: 'utf8', stdio: 'pipe' });
+    assert.equal(out.trim(), '', `${name}: ${out}`);
   }
 });
 

@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
-import { checkTokens, qtTokens, renderNiri, renderFoot, renderFootArgs, renderFootOsc } from './theme.mjs';
+import { checkTokens, qtTokens, renderNiri, renderFoot, renderFootArgs, renderFootOsc, renderGhostty } from './theme.mjs';
 import { listLook } from './voice.mjs';
 import { termTheme, renderGtk4Css, renderBtop, renderLazygit, renderTmux, renderKak, renderHelix, renderYazi, renderFish, renderGtkCss, renderGtkSettings, renderChromiumTheme, renderClaude, renderPi, renderAmx, renderMpv, renderMpvIpc, renderZathura, renderImv, renderKbptr } from './apps.mjs';
 
@@ -55,6 +55,7 @@ export function renderOutputs(theme, list, label) {
     'foot.ini': renderFoot(term),
     'foot.args': renderFootArgs(term),
     'foot.osc': renderFootOsc(term),
+    'ghostty.conf': renderGhostty(term),
     'tmux.conf': renderTmux(termTheme(spoken)),
     'dots.kak': renderKak(term) + renderMailKak(termTheme(spoken)),
     'helix.toml': renderHelix(term),

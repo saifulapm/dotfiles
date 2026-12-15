@@ -883,3 +883,9 @@ why = "runs one app from another machine over ssh: waypipe ssh <machine> <app>"
 name = "aria2"
 arch = "all"
 why = "aria2c, the torrent and magnet downloader behind the fish function torrent"
+
+[[package]]
+name = "ghostty"
+arch = "all"
+copr = "scottames/ghostty"
+why = "the terminal beside foot that draws images, such as the ones Claude Code mods show"
