@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Shows an image Claude Code read in one pane beside Claude's pane, drawn in sixel: a foot client of tmux cannot take the inline picture.
+# Usage: image-preview-pane <claude's pane id> <image file> <label>
+set -euo pipefail
+claude=$1 image=$2 label=$3
+view="$(dirname "$(readlink -f "$0")")/image-preview-view"
+
+# Claude's pane names its preview pane, which is reused while it lives in Claude's window; -d keeps the focus in Claude.
+pane=$(tmux show -pqv -t "$claude" @image-preview-pane)
+window=$(tmux display -p -t "$claude" '#{window_id}')
+if [[ -n $pane && $(tmux display -p -t "$pane" '#{window_id}' 2>/dev/null) == "$window" ]]; then
+  tmux respawn-pane -k -t "$pane" "$view" "$image" "$label"
+else
+  pane=$(tmux split-window -h -d -l 40% -t "$claude" -P -F '#{pane_id}' "$view" "$image" "$label")
+  tmux set -p -t "$claude" @image-preview-pane "$pane"
+fi

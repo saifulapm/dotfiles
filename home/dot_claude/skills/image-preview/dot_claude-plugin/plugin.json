@@ -1,0 +1,5 @@
+{
+  "name": "image-preview",
+  "description": "Shows each image Claude reads: under its Read line in Ghostty, in a sixel pane beside Claude in foot inside tmux.",
+  "author": { "name": "Saiful Islam" }
+}

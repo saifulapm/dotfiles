@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Draws one image in this tmux pane as sixel, fitted to the pane, under a line naming it; again when the pane is resized. q closes the pane.
+# Usage: image-preview-view <image file> <label>
+image=$1 label=$2
+
+draw() {
+  local cols rows cw ch
+  read -r cols rows cw ch < <(tmux display -p -t "$TMUX_PANE" '#{pane_width} #{pane_height} #{client_cell_width} #{client_cell_height}')
+  # tmux knows no cell size before a client has reported one.
+  [[ ${cw:-0} -gt 0 ]] || cw=10
+  [[ ${ch:-0} -gt 0 ]] || ch=20
+  printf '\e[H\e[2J\e[?25l%s\n' "${label:0:cols}"
+  # [0] takes a GIF's first frame; two rows stay free so the picture never scrolls the label away.
+  magick "${image}[0]" -resize "$((cols * cw))x$(((rows - 2) * ch))>" sixel:- 2>/dev/null || printf 'cannot draw %s\n' "$image"
+}
+
+trap draw WINCH
+draw
+while :; do
+  if read -rsn1 key; then
+    [[ $key == q ]] && exit 0
+  elif (($? <= 128)); then
+    exit 0 # stdin closed
+  fi
+done
