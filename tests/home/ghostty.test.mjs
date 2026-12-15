@@ -26,3 +26,25 @@ test('Escape ends a search only when one is open', () => {
   const binds = read('home/dot_config/ghostty/config.ghostty').split('\n').filter((l) => /^keybind = .*escape=/.test(l));
   assert.deepEqual(binds, ['keybind = performable:escape=end_search']);
 });
+
+// Against foot on 2026-12-16 Ghostty took ✳ ⏺ ✖ from other fonts than foot's Adwaita Mono, drew light box lines 1px to foot's 2px, and a cursor short of the cell.
+test('ghostty draws symbols, box lines and the cursor as foot does', () => {
+  const conf = read('home/dot_config/ghostty/config.ghostty');
+  assert.deepEqual(conf.match(/^font-family = .*$/gm), ['font-family = Maple Mono', 'font-family = Symbols Nerd Font Mono', 'font-family = Adwaita Mono']);
+  assert.match(conf, /^adjust-box-thickness = 1$/m);
+  assert.match(conf, /^adjust-cursor-height = 44%$/m);
+});
+
+// At 10.5pt Ghostty's glyphs were 17.5px to foot's 19.2px in the same 11px cell (foot rounds the advance down, Ghostty up); foot's gamma-correct-blending is Ghostty's linear.
+test('ghostty draws foot\'s 11.5pt glyphs in foot\'s 11x36 cell, blended as foot blends', () => {
+  const conf = read('home/dot_config/ghostty/config.ghostty');
+  assert.match(conf, /^font-size = 11\.5$/m);
+  assert.match(conf, /^adjust-cell-width = -1$/m);
+  assert.match(conf, /^adjust-cell-height = 44%$/m);
+  assert.match(conf, /^alpha-blending = linear$/m);
+});
+
+// Ghostty's default faint-opacity of 0.5 drew dim text, Claude Code's prompt placeholder among it, fainter than foot does.
+test('ghostty dims text as far as foot does', () => {
+  assert.match(read('home/dot_config/ghostty/config.ghostty'), /^faint-opacity = 0\.62$/m);
+});

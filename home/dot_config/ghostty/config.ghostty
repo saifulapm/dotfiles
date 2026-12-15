@@ -4,18 +4,28 @@ config-file = ?~/.local/state/dots/theme-out/ghostty.conf
 
 font-family = Maple Mono
 font-family = Symbols Nerd Font Mono
-# Size, line and padding give foot's grid at 1.25 scale: an 11x36px cell, as both report through CSI 16 t (2026-12-16).
-font-size = 10.5
+# foot's fontconfig fallback gives Adwaita Mono for ✳ ⏺ ✻ ✖, which Claude Code draws; Ghostty's own search took other fonts.
+font-family = Adwaita Mono
+# foot's 11.5pt: 19.2px glyphs at 1.25 scale. Ghostty rounds their 11.5px advance up to a 12px cell where foot
+# rounds down, so the cell loses a pixel; with the height, foot's 11x36px cell, as both report through CSI 16 t (2026-12-16).
+font-size = 11.5
+adjust-cell-width = -1
 # foot draws -> and == as typed; Maple Mono's ligatures stay off.
 font-feature = -calt
 font-feature = -liga
 font-feature = -dlig
-adjust-cell-height = 48%
+adjust-cell-height = 44%
+# foot fills the cell with the block cursor, which the cell height's 44% gives, and draws light box lines 2px wide, not 1px.
+adjust-cursor-height = 44%
+adjust-box-thickness = 1
 # foot's pad=14x0 center; balance splits the spare pixels of a niri column evenly, as center does.
 window-padding-x = 10
 window-padding-y = 0
 window-padding-balance = true
-alpha-blending = linear-corrected
+# foot's gamma-correct-blending: Ghostty's correction thinned grey and coloured text, the status line's most of all.
+alpha-blending = linear
+# Dim text (SGR 2) as dark as foot draws it over this ground, measured against foot on 2026-12-16.
+faint-opacity = 0.62
 
 scrollback-limit-lines = 10000
 # foot's selection-target=both.
