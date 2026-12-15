@@ -32,6 +32,13 @@ test('the policy force-installs the Playwright Extension from the Web Store', ()
   });
 });
 
+// Agents' Playwright sessions leave hundreds of saved tab groups, and a sync batch of them held Chromium's UI thread for 55s after a start.
+test('the policy keeps saved tab groups out of Chrome Sync', () => {
+  const { r, policy } = apply({ chromium: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(join(policy, '../sync.json'), 'utf8')), { SyncTypesListDisabled: ['savedTabGroups'] });
+});
+
 test('a machine without Chromium gets no policy', () => {
   const { r, policy } = apply({ chromium: false });
   assert.equal(r.status, 0, r.stderr);

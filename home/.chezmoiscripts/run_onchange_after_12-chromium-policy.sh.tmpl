@@ -1,10 +1,12 @@
 #!/bin/bash
-# extension policy hash: {{ joinPath .chezmoi.workingTree "system/chromium/extensions.json" | include | sha256sum }}
+# policy hashes: {{ joinPath .chezmoi.workingTree "system/chromium/extensions.json" | include | sha256sum }} {{ joinPath .chezmoi.workingTree "system/chromium/sync.json" | include | sha256sum }}
 {{ template "lib.sh" . }}
 command -v chromium-browser >/dev/null || exit 0
 dir=${DOTS_CHROMIUM_POLICY_DIR:-/etc/chromium/policies/managed}
 [[ -w $dir ]] || { root mkdir -p "$dir" && root chown "$(id -un)" "$dir"; }
 # Chromium installs the Playwright Extension from the Web Store and keeps it updated, so playwright-cli attach --extension finds it on a fresh machine.
 install -m 0644 {{ joinPath .chezmoi.workingTree "system/chromium/extensions.json" | quote }} "$dir/extensions.json" || die "could not write Chromium's extension policy"
+# Agents' Playwright sessions leave hundreds of saved tab groups, and Chromium applies a synced batch of them on its UI thread, which froze it for 55s after a start; the type name is the build's own, as Google's list leaves it out.
+install -m 0644 {{ joinPath .chezmoi.workingTree "system/chromium/sync.json" | quote }} "$dir/sync.json" || die "could not write Chromium's sync policy"
 # A BrowserThemeColor policy blocks the theme extension that carries the theme, so the one an older theme switch wrote goes.
 rm -f "$dir/color.json"
