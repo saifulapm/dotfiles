@@ -54,3 +54,14 @@ test('tmux passes terminal images through to the outer terminal', (t) => {
   tmux('-f', conf, 'new-session', '-d', '-x', '80', '-y', '24');
   assert.equal(tmux('show', '-gv', 'allow-passthrough'), 'on');
 });
+
+// tmux drops a sixel image whose data passes input-buffer-size; at the 1 MiB default a photo the width of a 90-column pane in foot is lost.
+test('tmux takes sixel images of several megabytes', (t) => {
+  const sock = `dots-tmux-sixel-${process.pid}`;
+  const env = { ...process.env };
+  delete env.TMUX;
+  const tmux = (...a) => execFileSync('tmux', ['-L', sock, ...a], { env, encoding: 'utf8' }).trim();
+  t.after(() => { try { tmux('kill-server'); } catch {} });
+  tmux('-f', conf, 'new-session', '-d', '-x', '80', '-y', '24');
+  assert.equal(tmux('show', '-sv', 'input-buffer-size'), String(16 * 1024 * 1024));
+});
