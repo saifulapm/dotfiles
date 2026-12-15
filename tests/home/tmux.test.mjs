@@ -43,3 +43,14 @@ test('attaching a client runs dots tmux-style in the background', (t) => {
   tmux('-f', conf, 'new-session', '-d', '-x', '80', '-y', '24');
   assert.match(tmux('show-hooks', '-g', 'client-attached'), /run-shell -b "dots tmux-style"/);
 });
+
+// Claude Code draws a mod's images (kitty graphics) inside tmux only when tmux passes them through.
+test('tmux passes terminal images through to the outer terminal', (t) => {
+  const sock = `dots-tmux-pass-${process.pid}`;
+  const env = { ...process.env };
+  delete env.TMUX;
+  const tmux = (...a) => execFileSync('tmux', ['-L', sock, ...a], { env, encoding: 'utf8' }).trim();
+  t.after(() => { try { tmux('kill-server'); } catch {} });
+  tmux('-f', conf, 'new-session', '-d', '-x', '80', '-y', '24');
+  assert.equal(tmux('show', '-gv', 'allow-passthrough'), 'on');
+});
