@@ -377,6 +377,11 @@ arch = "all"
 why = "the browser, which opens links"
 
 [[package]]
+name = "leveldb"
+arch = "all"
+why = "libleveldb, through which dots tabgroups clear edits Chromium's sync store"
+
+[[package]]
 name = "tailscale"
 arch = "all"
 why = "joins the private network with the tailscale up dots install asks for"

@@ -1,0 +1,63 @@
+#!/usr/bin/python3
+# dots tabgroups clear: deletes the saved tab groups of every Chromium profile from its sync store, which agents' Playwright sessions fill and Chromium's menu deletes one at a time.
+
+# The store is Chromium's own LevelDB, so it is edited through libleveldb; Chromium holds the store's lock while it runs, so an open store refuses and nothing changes.
+import ctypes
+import glob
+import os
+import shutil
+import sys
+
+PREFIX = b'saved_tab_group-'
+
+if sys.argv[1:] != ['clear']:
+    print('usage: dots tabgroups clear', file=sys.stderr)
+    sys.exit(2)
+
+lib = ctypes.CDLL('libleveldb.so.1')
+for name in ('leveldb_options_create', 'leveldb_open', 'leveldb_readoptions_create', 'leveldb_writeoptions_create', 'leveldb_create_iterator', 'leveldb_writebatch_create'):
+    getattr(lib, name).restype = ctypes.c_void_p
+lib.leveldb_iter_key.restype = ctypes.POINTER(ctypes.c_char)
+
+chromium = os.environ.get('DOTS_CHROMIUM_DIR') or os.path.expanduser('~/.config/chromium')
+backups = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'dots/tabgroups-backup')
+failed = False
+
+for store in sorted(glob.glob(os.path.join(chromium, '*', 'Sync Data', 'LevelDB'))):
+    profile = store.split(os.sep)[-3]
+    err = ctypes.c_char_p()
+    db = lib.leveldb_open(ctypes.c_void_p(lib.leveldb_options_create()), store.encode(), ctypes.byref(err))
+    if err.value:
+        print(f'dots tabgroups: {profile}: the store is in use; close Chromium and run it again ({err.value.decode()})', file=sys.stderr)
+        failed = True
+        continue
+    db = ctypes.c_void_p(db)
+
+    # The backup is taken while this process holds the lock, so it is the store exactly as the deletes find it.
+    backup = os.path.join(backups, profile)
+    shutil.rmtree(backup, ignore_errors=True)
+    shutil.copytree(store, backup, ignore=shutil.ignore_patterns('LOCK'))
+
+    batch = ctypes.c_void_p(lib.leveldb_writebatch_create())
+    it = ctypes.c_void_p(lib.leveldb_create_iterator(db, ctypes.c_void_p(lib.leveldb_readoptions_create())))
+    lib.leveldb_iter_seek(it, PREFIX, ctypes.c_size_t(len(PREFIX)))
+    count = 0
+    while lib.leveldb_iter_valid(it):
+        n = ctypes.c_size_t()
+        key = ctypes.string_at(lib.leveldb_iter_key(it, ctypes.byref(n)), n.value)
+        if not key.startswith(PREFIX):
+            break
+        lib.leveldb_writebatch_delete(batch, key, ctypes.c_size_t(len(key)))
+        count += 1
+        lib.leveldb_iter_next(it)
+    lib.leveldb_iter_destroy(it)
+
+    lib.leveldb_write(db, ctypes.c_void_p(lib.leveldb_writeoptions_create()), batch, ctypes.byref(err))
+    lib.leveldb_close(db)
+    if err.value:
+        print(f'dots tabgroups: {profile}: the deletes failed ({err.value.decode()}); the backup is in {backup}', file=sys.stderr)
+        failed = True
+        continue
+    print(f'{profile}: removed {count} saved tab group record{"" if count == 1 else "s"}; backup in {backup}')
+
+sys.exit(1 if failed else 0)
