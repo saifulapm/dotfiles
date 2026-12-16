@@ -28,3 +28,5 @@
 # This device's Remote Control server, which Saiful dropped (2026-11-09); sessions started with --remote-control still connect.
 .config/systemd/user/claude-rc@.service
 .config/systemd/user/default.target.wants/claude-rc@remote.service
+# The fish function that ran agy with --dangerously-skip-permissions, which agy's toolPermission setting replaced.
+.config/fish/functions/agy.fish
