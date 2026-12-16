@@ -142,3 +142,19 @@ test('agy\'s own updater is off for the desktop\'s sessions and for fish over SS
   rmSync(home, { recursive: true, force: true });
   assert.equal(fish.stdout.trim(), 'true');
 });
+
+// agy has no setting that skips its permission prompts, so yolo is a flag: amx passes it from its config, and fish's agy puts it in front of whatever is typed.
+test('agy approves every tool call from amx and from a bare agy in fish', (t) => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'dots-agy-yolo-')));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const tmpl = readFileSync(join(repo, 'home/dot_config/amx/config.toml.tmpl'), 'utf8');
+  const amx = spawnSync('chezmoi', ['--config', join(home, 'none.toml'), '--source', repo, 'execute-template'], { input: tmpl, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home } });
+  assert.equal(amx.status, 0, amx.stderr);
+  assert.match(amx.stdout, /^\[agy\]\nargs = \["--dangerously-skip-permissions"\]$/m);
+  const stubs = join(home, 'stubs');
+  mkdirSync(stubs);
+  writeFileSync(join(stubs, 'agy'), '#!/bin/sh\necho "$*"\n', { mode: 0o755 });
+  const fish = spawnSync('fish', ['--no-config', '-c', `source ${join(repo, 'home/dot_config/fish/functions/agy.fish')}; agy models`], { encoding: 'utf8', env: { PATH: `${stubs}:/usr/bin:/bin`, HOME: home } });
+  assert.equal(fish.status, 0, fish.stderr);
+  assert.equal(fish.stdout.trim(), '--dangerously-skip-permissions models');
+});
