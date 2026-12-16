@@ -59,13 +59,13 @@ sha256 = "62210b2066af7e8e9dae96ab82e46782864e9c48cca4455a5e63135dd3598a12"
 
 [[pin]]
 name = "amx"
-version = "6196e97794dcf71b462790b91353704aec185bfa"
+version = "4adc4117d8bffb9f8313b2a6203b18366256e68e"
 repo = "saifulapm/amx"
 track = "commit"
 install = "~/.local/bin/amx, built with cargo"
 runs = "amx --version"
 url = "https://github.com/saifulapm/amx/archive/{version}.tar.gz"
-sha256 = "7f59753f46b868a4f7fe1df46752648dc78d14be4f4ebdb181e3ea9cc9689e1c"
+sha256 = "d824a2f0b47c6aae506fc7321d5a838aab6ea9b96aa51d7fb04ea1018ae7b8a0"
 
 [[pin]]
 name = "workflow"

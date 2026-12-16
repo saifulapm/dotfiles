@@ -56,11 +56,11 @@ function run(root, pin) {
 
 const calls = (root) => (existsSync(join(root, 'calls.log')) ? readFileSync(join(root, 'calls.log'), 'utf8').trim().split('\n') : []);
 
-test('the amx pin runs amx setup twice, once for claude and once for pi with its subagent tool', () => {
+test('the amx pin runs amx setup for claude, for pi with its subagent tool, and for agy', () => {
   const root = scratch();
   const r = run(root, 'run_onchange_after_26-pin-amx.sh.tmpl');
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(calls(root), ['cargo RUSTC=/usr/bin/rustc', 'amx setup claude', 'amx setup pi --subagent']);
+  assert.deepEqual(calls(root), ['cargo RUSTC=/usr/bin/rustc', 'amx setup claude', 'amx setup pi --subagent', 'amx setup agy']);
 });
 
 test('the workflow pin runs workflow install and mem doctor --fix once each', () => {
