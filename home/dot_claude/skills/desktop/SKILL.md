@@ -266,7 +266,8 @@ extension's token, locally and over SSH. A session left attached is detached
 after 30 idle minutes. Attach behind the lock is untested.
 
 When the task needs no login, an isolated browser is safer and repeatable:
-`playwright-cli -s=op open <url>` ... `playwright-cli -s=op close`.
+`playwright-cli -s=op open <url>` ... `playwright-cli -s=op close`. It is
+Playwright's headless shell; `open --headed` shows Fedora's Chromium.
 
 A snapshot of a real page is a megabyte. Each action writes it to a file
 under `.playwright-cli/` and prints the path: `find` or `grep` it. Snapshot

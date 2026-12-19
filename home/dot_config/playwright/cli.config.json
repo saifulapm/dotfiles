@@ -2,7 +2,6 @@
   "browser": {
     "browserName": "chromium",
     "launchOptions": {
-      "executablePath": "/usr/bin/chromium-browser",
       "chromiumSandbox": true,
       "args": [
         "--enable-features=CDPScreenshotNewSurface,WaylandPerSurfaceScale,WaylandUiScale"

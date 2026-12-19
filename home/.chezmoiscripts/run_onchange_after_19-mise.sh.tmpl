@@ -10,3 +10,5 @@ fi
 # The wrapper on PATH would only pass the call along, so the install runs the tool by its mise path; it writes the playwright-cli skill into ~/.claude/skills.
 playwright=$(mise which playwright-cli) || die "mise has no playwright-cli"
 "$playwright" install --skills --global || die "playwright-cli install --skills failed"
+# mise's postinstall hook downloads the headless shell only with a new version, so one installed before the hook gets its shell here.
+"$playwright" install-browser chromium --only-shell || die "playwright-cli install-browser failed"

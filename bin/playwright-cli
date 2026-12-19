@@ -9,6 +9,7 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}/playwright/cli.config.json
 
 subcommand=""
 explicit_config=false
+headed=false
 extension=""
 session=""
 prev=""
@@ -17,6 +18,7 @@ for arg in "$@"; do
   [[ $prev == --session ]] && session=$arg
   case $arg in
     --config | --config=*) explicit_config=true ;;
+    --headed) headed=true ;;
     --extension) extension=default ;;
     --extension=*) extension=${arg#*=} ;;
     -s=* | --session=*) session=${arg#*=} ;;
@@ -78,6 +80,10 @@ if [[ -f $config ]] &&
   [[ $subcommand == open || $subcommand == attach ]] &&
   [[ $explicit_config == false ]] &&
   [[ ! -f .playwright/cli.config.json ]]; then
+  # The machine config names no browser, so open starts Playwright's headless shell, which has no window to show; a headed one is Fedora's chromium.
+  if [[ $subcommand == open && $headed == true ]]; then
+    export PLAYWRIGHT_MCP_EXECUTABLE_PATH=${PLAYWRIGHT_MCP_EXECUTABLE_PATH:-/usr/bin/chromium-browser}
+  fi
   exec "$real" "$@" "${idle[@]}" --config "$config"
 fi
 

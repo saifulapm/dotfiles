@@ -7,8 +7,8 @@ deno = "latest"
 "npm:cf" = "latest"
 # pi, the coding agent; a node bump carries it along.
 "npm:@earendil-works/pi-coding-agent" = "latest"
-# The Playwright CLI; the wrapper in the dotfiles bin dir hands it the machine config.
-"npm:@playwright/cli" = "latest"
+# The Playwright CLI; the wrapper in the dotfiles bin dir hands it the machine config, and the hook downloads the headless shell each version asks for.
+"npm:@playwright/cli" = { version = "latest", postinstall = '"$MISE_TOOL_INSTALL_PATH/node_modules/.bin/playwright-cli" install-browser chromium --only-shell' }
 # pnpm as its own tool; corepack is off below, because its shim sits in node's bin dir ahead of this one.
 "aqua:pnpm/pnpm" = "latest"
 # The Shopify CLI; 4.9.4 and later need node 22.12 or newer.

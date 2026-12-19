@@ -94,13 +94,13 @@ test('the wrapper reaches the real binary from a folder with an untrusted mise.t
   assert.deepEqual(calls(home), ['--version']);
 });
 
-test('the mise step runs the real playwright-cli install --skills --global once', () => {
+test('the mise step installs the playwright-cli skill and the headless shell once each', () => {
   const { home, env } = scratch();
   const rendered = spawnSync('chezmoi', ['--config', join(home, 'none.toml'), '--source', repo, 'execute-template'], { input: miseScript, encoding: 'utf8', env });
   assert.equal(rendered.status, 0, rendered.stderr);
   const r = spawnSync('bash', ['-c', rendered.stdout], { encoding: 'utf8', env, cwd: home });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(calls(home), ['install --skills --global']);
+  assert.deepEqual(calls(home), ['install --skills --global', 'install-browser chromium --only-shell']);
   assert.equal(calls(home, 'mise.log')[0], 'install');
 });
 
@@ -124,11 +124,36 @@ test('mise puts the dotfiles bin dir ahead of every tool bin dir', () => {
   assert.equal(r.stdout.split('\n')[0], join(home, 'Codes/dotfiles/bin'));
 });
 
-// Playwright's own Chromium is a download pinned to its revision, which a playwright-cli bump leaves missing, so open uses Fedora's.
-test('the config open gets launches Fedora\'s chromium with the desktop scaling features', () => {
-  const config = JSON.parse(readFileSync(join(repo, 'home/dot_config/playwright/cli.config.json'), 'utf8'));
-  assert.equal(config.browser.launchOptions.executablePath, '/usr/bin/chromium-browser');
-  assert.deepEqual(config.browser.launchOptions.args, ['--enable-features=CDPScreenshotNewSurface,WaylandPerSurfaceScale,WaylandUiScale']);
+// With no browser named, Playwright picks its headless shell for a headless open: about 320 MB on the mini, where Fedora's chromium took 500 to 580.
+test('the config open gets names no browser and keeps the desktop scaling features', () => {
+  const { launchOptions } = JSON.parse(readFileSync(join(repo, 'home/dot_config/playwright/cli.config.json'), 'utf8')).browser;
+  assert.equal(launchOptions.executablePath, undefined);
+  assert.equal(launchOptions.channel, undefined);
+  assert.deepEqual(launchOptions.args, ['--enable-features=CDPScreenshotNewSurface,WaylandPerSurfaceScale,WaylandUiScale']);
+});
+
+test('only a headed open on the machine config starts Fedora\'s chromium', () => {
+  const { home, env } = scratch();
+  withConfig(home);
+  exe(join(home, 'real/playwright-cli'), '#!/bin/sh\necho "${PLAYWRIGHT_MCP_EXECUTABLE_PATH-none}" >> "$HOME/browser.log"\n');
+  const run = (...args) => assert.equal(spawnSync('bash', [wrapper, ...args], { encoding: 'utf8', env, cwd: home }).status, 0);
+  run('open', 'https://example.com');
+  run('open', '--headed', 'https://example.com');
+  run('open', '--headed', 'https://example.com', '--config', 'x');
+  assert.deepEqual(calls(home, 'browser.log'), ['none', '/usr/bin/chromium-browser', 'none']);
+});
+
+// A playwright-cli bump asks for a new headless shell, and open fails without it: chromium_headless_shell-1247 not installed.
+test('mise downloads the headless shell with each playwright-cli version', () => {
+  const { home, env } = scratch();
+  const config = readFileSync(join(repo, 'home/dot_config/mise/config.toml'), 'utf8');
+  const hook = config.match(/^"npm:@playwright\/cli" = \{ version = "latest", postinstall = '(.+)' \}$/m)?.[1];
+  assert.ok(hook, 'the tool has a postinstall hook');
+  mkdirSync(join(home, 'new/node_modules/.bin'), { recursive: true });
+  exe(join(home, 'new/node_modules/.bin/playwright-cli'), '#!/bin/sh\necho "$*" >> "$HOME/real.log"\n');
+  const r = spawnSync('sh', ['-c', hook], { encoding: 'utf8', env: { ...env, MISE_TOOL_INSTALL_PATH: join(home, 'new') }, cwd: home });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(calls(home), ['install-browser chromium --only-shell']);
 });
 
 // Playwright launches Chromium with --no-sandbox unless asked, and an agent browsing the open web should not run a browser bug as the user.
