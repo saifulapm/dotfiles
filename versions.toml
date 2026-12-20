@@ -69,13 +69,13 @@ sha256 = "d824a2f0b47c6aae506fc7321d5a838aab6ea9b96aa51d7fb04ea1018ae7b8a0"
 
 [[pin]]
 name = "workflow"
-version = "a46840a096022f0b51f5462c2cf6fb95e6a4cd2c"
+version = "08f7534169efe7890fe266a58ef13339eb0c5586"
 repo = "saifulapm/workflow"
 track = "commit"
 install = "~/.local/bin/mem, ~/.local/bin/workflow and ~/.local/bin/hub, built with cargo"
 runs = "mem --version && workflow --version && hub --version"
 url = "https://github.com/saifulapm/workflow/archive/{version}.tar.gz"
-sha256 = "d1179c897d3fd6c4cb9228ea6a3eddf39e1dd261f95f2a5c3ce82d6e1a6d9d67"
+sha256 = "4401f9fa88d1550666a93a000da8b9f9cb49a939f894e7384237ed121e84febc"
 
 [[pin]]
 name = "pxy"
