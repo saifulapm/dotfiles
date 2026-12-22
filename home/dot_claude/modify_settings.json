@@ -212,6 +212,9 @@ managed=$(
   "promptCacheTtl": "1h",
   "effortLevel": "high",
   "modelSettings": {
+    "claude-opus-5-6": {
+      "effortLevel": "high"
+    },
     "claude-opus-5-5": {
       "effortLevel": "high"
     },
