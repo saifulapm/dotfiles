@@ -55,7 +55,6 @@ managed=$(
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5-5",
     "WORKFLOW_AGENT": "1"
   },
-  "advisorModel": "fable",
   "attribution": {
     "commit": "",
     "pr": "",
@@ -291,9 +290,12 @@ current=$(cat)
 # hooks give an Agent worktree its installs and generated types, which
 # symlinkDirectories did only in part, so that key is deleted. An old or
 # missing workflow falls back: every call runs, and worktrees are plain git.
+#
+# The advisor is off (2026-12-22): advisorModel is deleted, not just unmanaged.
 printf '%s' "$current" | jq --argjson managed "$managed" '
   del(.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC)
   | del(.modelSettings["claude-opus-5"])
+  | del(.advisorModel)
   | del(.subagentPromptCacheTtl)
   | del(.hooks.Stop)
   | del(.worktree.symlinkDirectories)
