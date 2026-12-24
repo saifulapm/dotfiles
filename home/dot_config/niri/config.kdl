@@ -62,7 +62,9 @@ output "eDP-1" {
         default-column-width { proportion 1.0; }
     }
 }
+// Gigabyte M32UC on DP-3: its EDID preferred mode is 60 Hz; run at its native 144 Hz.
 output "DP-3" {
+    mode "3840x2160@143.999"
     scale 1.0
 }
 output "HDMI-A-1" {
