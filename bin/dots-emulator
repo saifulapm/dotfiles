@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dots-emulator <avd>: boots that Android virtual device headless as a systemd user unit, so it outlives the shell that started it, waits for the boot and prints its adb serial; one already up is reported as it is. dots-emulator stop <avd> ends it. On the host's GPU when the session has a display, and on the ANGLE renderer when it has none: the emulator's own swiftshader segfaults on Fedora seconds in (2026-09-25 on the lareys AVD, 2026-11-15 on ftc-lowend and ftc-modern, SELinux denying execheap); ANGLE does not.
+# dots-emulator <avd>: boots that Android virtual device headless as a systemd user unit, so it outlives the shell that started it, waits for the boot and prints its adb serial; one already up is reported as it is. An emulator booted here auto-stops after 20 minutes with no adb traffic. dots-emulator stop <avd> ends it. On the host's GPU when the session has a display, and on the ANGLE renderer when it has none: the emulator's own swiftshader segfaults on Fedora seconds in (2026-09-25 on the lareys AVD, 2026-11-15 on ftc-lowend and ftc-modern, SELinux denying execheap); ANGLE does not.
 set -uo pipefail
 {
 
@@ -7,6 +7,54 @@ die() {
   echo "dots-emulator: $1" >&2
   exit 1
 }
+
+active() {
+  [ "$(systemctl --user is-active "$unit" 2>/dev/null)" = active ]
+}
+
+# Internal idle watcher started beside a unit booted here; reads kernel TCP lastsnd/lastrcv on the adb port (console port + 1) so keepalive ACKs never reset the timer.
+if [ "${1:-}" = _watch ]; then
+  [ $# -eq 3 ] || die "usage: dots-emulator _watch <avd> <serial>"
+  avd=$2
+  s=$3
+  unit=dots-emulator-$avd.service
+  [[ "$s" =~ ^emulator-([0-9]+)$ ]] || die "invalid emulator serial: $s"
+  adb_port=$((BASH_REMATCH[1] + 1))
+  idle_sec=1200
+  idle_ms=$((idle_sec * 1000))
+  poll_sec=60
+  no_conn_sec=0
+  while sleep "$poll_sec"; do
+    active || exit 0
+    info=$(ss -tinH "( dport = :$adb_port )" 2>/dev/null)
+    min_idle=$(awk '
+      /lastsnd:|lastrcv:/ {
+        for (i = 1; i <= NF; i++) {
+          if ($i ~ /^(lastsnd|lastrcv):[0-9]+$/) {
+            split($i, a, ":")
+            v = a[2] + 0
+            if (!found || v < min) { min = v; found = 1 }
+          }
+        }
+      }
+      END { if (found) print min }
+    ' <<<"$info")
+    if [ -n "$min_idle" ]; then
+      no_conn_sec=0
+      if [ "$min_idle" -ge "$idle_ms" ]; then
+        systemctl --user stop "$unit" 2>/dev/null
+        exit 0
+      fi
+    else
+      no_conn_sec=$((no_conn_sec + poll_sec))
+      if [ "$no_conn_sec" -ge "$idle_sec" ]; then
+        systemctl --user stop "$unit" 2>/dev/null
+        exit 0
+      fi
+    fi
+  done
+  exit 0
+fi
 
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
 emulator=$sdk/emulator/emulator
@@ -36,10 +84,6 @@ serial() {
   return 1
 }
 
-active() {
-  [ "$(systemctl --user is-active "$unit" 2>/dev/null)" = active ]
-}
-
 if [ -n "$stop" ]; then
   systemctl --user stop "$unit" 2>/dev/null
   # One started outside the unit ends through its console.
@@ -60,6 +104,13 @@ fi
 for _ in $(seq 60); do
   if s=$(serial); then
     if [ "$(adb -s "$s" shell getprop sys.boot_completed 2>/dev/null </dev/null | tr -d '\r')" = 1 ]; then
+      watch_unit=dots-emulator-$avd-idle.service
+      if active && [ "$(systemctl --user is-active "$watch_unit" 2>/dev/null)" != active ]; then
+        systemctl --user reset-failed "$watch_unit" 2>/dev/null
+        systemd-run --user --unit="${watch_unit%.service}" --collect --quiet \
+          --property="BindsTo=$unit" --property="After=$unit" \
+          "$(readlink -f -- "$0")" _watch "$avd" "$s" || true
+      fi
       echo "$s"
       exit 0
     fi

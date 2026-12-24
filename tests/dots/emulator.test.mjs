@@ -30,18 +30,30 @@ case $1 in
 esac
 exit 0
 `,
-  // systemd-run --user --unit=<name> --collect --quiet <emulator> -avd <avd> ...
+  // systemd-run --user --unit=<name> --collect --quiet <emulator> -avd <avd> ... (or _watch <avd> <serial>)
   'systemd-run': `printf '%s\\n' "$*" >>"$S/systemd-run.log"
 unit= avd=
 while (($#)); do
   case $1 in --unit=*) unit=\${1#--unit=}.service ;; -avd) avd=$2 ;; esac
   shift
 done
+if [ -z "$avd" ]; then
+  : >"$S/active/$unit"
+  exit 0
+fi
 [ "$(cat "$S/mode" 2>/dev/null)" = crash ] && exit 0
 n=5554
 while [ -e "$S/emulators/emulator-$n" ]; do n=$((n + 2)); done
 echo "$avd" >"$S/emulators/emulator-$n"
 echo "emulator-$n" >"$S/active/$unit"
+`,
+  ss: `printf '%s\\n' "$*" >>"$S/ss.log"
+if [ -f "$S/ss.queue" ]; then
+  head -n 1 "$S/ss.queue"
+  sed -i '1d' "$S/ss.queue"
+elif [ -f "$S/ss.out" ]; then
+  cat "$S/ss.out"
+fi
 `,
   sleep: `echo "$1" >>"$S/sleep.log"
 [ "$(cat "$S/mode" 2>/dev/null)" = stuck ] && exit 0
@@ -70,6 +82,7 @@ function scratch(t, { avds = ['ftc-lowend', 'ftc-modern', 'lareys'], emulator = 
   const run = (...args) =>
     spawnSync(bin, args, {
       encoding: 'utf8',
+      timeout: 5000,
       // The script as stdin, the way `ssh host bash -s` runs one: an adb shell that read it would eat what follows.
       input: 'echo the rest of a script\n',
       env: { PATH: join(dir, 'bin') + ':/usr/bin', HOME: dir, ANDROID_HOME: join(dir, 'sdk'), S: dir },
@@ -90,7 +103,8 @@ test('with a display in the session it boots the AVD on the host\'s GPU', (t) =>
   assert.equal(r.status, 0, r.stderr);
   assert.equal(
     s.log('systemd-run.log'),
-    `--user --unit=dots-emulator-lareys --collect --quiet ${s.dir}/sdk/emulator/emulator -avd lareys -no-window -no-audio -no-boot-anim -no-snapshot -gpu host\n`,
+    `--user --unit=dots-emulator-lareys --collect --quiet ${s.dir}/sdk/emulator/emulator -avd lareys -no-window -no-audio -no-boot-anim -no-snapshot -gpu host\n` +
+      `--user --unit=dots-emulator-lareys-idle --collect --quiet --property=BindsTo=dots-emulator-lareys.service --property=After=dots-emulator-lareys.service ${bin} _watch lareys emulator-5554\n`,
   );
 });
 
@@ -102,7 +116,8 @@ test('without a display it boots the AVD as a unit of its own on ANGLE, and prin
   assert.equal(r.stdout, 'emulator-5554\n');
   assert.equal(
     s.log('systemd-run.log'),
-    `--user --unit=dots-emulator-ftc-modern --collect --quiet ${s.dir}/sdk/emulator/emulator -avd ftc-modern -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect\n`,
+    `--user --unit=dots-emulator-ftc-modern --collect --quiet ${s.dir}/sdk/emulator/emulator -avd ftc-modern -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect\n` +
+      `--user --unit=dots-emulator-ftc-modern-idle --collect --quiet --property=BindsTo=dots-emulator-ftc-modern.service --property=After=dots-emulator-ftc-modern.service ${bin} _watch ftc-modern emulator-5554\n`,
   );
   assert.equal(s.log('sleep.log'), '5\n');
   assert.equal(s.log('stdin.log'), '');
@@ -177,4 +192,45 @@ test('stop ends the unit, and through its console an emulator of the AVD started
   r = s.run('stop', 'lareys');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(s.log('adb.log'), 'kill emulator-5558\n');
+});
+
+test('_watch stays up on recent or one-way adb traffic and stops once both directions are idle for 20 min', (t) => {
+  const s = scratch(t);
+  s.up('emulator-5554', 'ftc-modern');
+  writeFileSync(join(s.dir, 'active/dots-emulator-ftc-modern.service'), 'emulator-5554\n');
+  writeFileSync(
+    join(s.dir, 'ss.queue'),
+    [
+      'bbr lastsnd:0 lastrcv:1500000 lastack:0',
+      'bbr lastsnd:1500000 lastrcv:500 lastack:0',
+      'bbr lastsnd:1199999 lastrcv:1200000 lastack:0',
+      'bbr lastsnd:1200000 lastrcv:1250000 lastack:0',
+    ].join('\n') + '\n',
+  );
+  const r = s.run('_watch', 'ftc-modern', 'emulator-5554');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(s.log('ss.log'), '-tinH ( dport = :5555 )\n'.repeat(4));
+  assert.equal(s.log('sleep.log'), '60\n'.repeat(4));
+  assert.ok(s.log('systemctl.log').includes('stop dots-emulator-ftc-modern.service\n'));
+  assert.ok(!existsSync(join(s.dir, 'active/dots-emulator-ftc-modern.service')));
+});
+
+test('_watch queries console port + 1 and stops after 20 polls with no established adb socket', (t) => {
+  const s = scratch(t);
+  s.up('emulator-5556', 'lareys');
+  writeFileSync(join(s.dir, 'active/dots-emulator-lareys.service'), 'emulator-5556\n');
+  writeFileSync(join(s.dir, 'ss.out'), '');
+  const r = s.run('_watch', 'lareys', 'emulator-5556');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(s.log('ss.log'), '-tinH ( dport = :5557 )\n'.repeat(20));
+  assert.equal(s.log('sleep.log'), '60\n'.repeat(20));
+  assert.ok(s.log('systemctl.log').includes('stop dots-emulator-lareys.service\n'));
+});
+
+test('_watch exits without stopping anything when the emulator unit is already inactive', (t) => {
+  const s = scratch(t);
+  const r = s.run('_watch', 'ftc-modern', 'emulator-5554');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(s.log('ss.log'), '');
+  assert.ok(!s.log('systemctl.log').includes('stop '));
 });
