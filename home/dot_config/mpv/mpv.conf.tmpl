@@ -1,8 +1,13 @@
 # Each file starts where it last stopped.
 save-position-on-quit=yes
+{{ if eq .machine "nuc" -}}
+# Drawing on every refresh of the 144 Hz panel drops frames when the NUC's GPU is throttled by heat; audio sync draws only new frames.
+video-sync=audio
+{{ else -}}
 video-sync=display-resample
 interpolation=yes
 tscale=oversample
+{{ end -}}
 {{ if hasPrefix "mac" .machine -}}
 # Zero-copy vaapi draws corrupt frames on the Macs' decoder, so frames come back by vaapi-copy; OpenGL uploads them for about half the CPU gpu-next needs, which made software decoding cheaper than vaapi-copy there for all but HEVC (10 s of 4K on the M2: H.264 18.4 s of CPU in software on gpu-next, 9.3 s by vaapi-copy on OpenGL).
 vo=gpu
