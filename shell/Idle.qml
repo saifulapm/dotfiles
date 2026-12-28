@@ -15,10 +15,22 @@ Scope {
     property var times: Lib.startTimes(Quickshell.env("DOTS_IDLE"))
     // How often a step asked niri to turn the monitors off, so a check can see the request.
     property int monitorsOff: 0
+    // Whether the monitors went off while the HDA HDMI sink stayed open, so wake re-arms the DisplayPort stream.
+    property bool hdmiStale: false
 
     function powerOff() {
         monitorsOff += 1;
+        hdmiStale = true;
         Quickshell.execDetached(["niri", "msg", "action", "power-off-monitors"]);
+    }
+
+    function scheduleHdmiReset() {
+        if (away) {
+            hdmiDelay.stop();
+            return;
+        }
+        if (hdmiStale)
+            hdmiDelay.restart();
     }
 
     readonly property bool dimmed: monitors.item?.dimmed ?? false
@@ -41,8 +53,36 @@ Scope {
     }
 
     onDimmedChanged: writeFlags()
-    onAwayChanged: writeFlags()
+    onAwayChanged: {
+        writeFlags();
+        scheduleHdmiReset();
+    }
     Component.onCompleted: writeFlags()
+
+    Connections {
+        target: idle.lock
+        function onMonitorsOffChanged() {
+            idle.hdmiStale = true;
+        }
+    }
+
+    // Waits a second for DisplayPort link training after wake before cycling the HDA HDMI profile.
+    Root.Tick {
+        id: hdmiDelay
+        interval: 1000
+        onTriggered: {
+            if (!idle.hdmiStale || idle.away)
+                return;
+            idle.hdmiStale = false;
+            if (!hdmiReset.running)
+                hdmiReset.running = true;
+        }
+    }
+
+    Process {
+        id: hdmiReset
+        command: [Quickshell.env("DOTS_HDMI_RESET") || Quickshell.shellDir + "/bin/dots-hdmi-reset"]
+    }
 
     Process {
         id: flagWriter
@@ -110,6 +150,8 @@ Scope {
                 onIsIdleChanged: {
                     if (isIdle && !lockedOff.isIdle)
                         idle.powerOff();
+                    else if (!isIdle)
+                        idle.scheduleHdmiReset();
                 }
             }
 

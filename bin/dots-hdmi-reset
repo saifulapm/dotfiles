@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Cycles any snd_hda_intel card whose active profile is HDMI off and back on, re-running ALSA's HDMI prepare after a monitor power-off left the DisplayPort audio stream silent.
+set -euo pipefail
+{
+
+[ -d "${DOTS_HDA_SYS:-/sys/module/snd_hda_intel}" ] || exit 0
+command -v pw-dump >/dev/null 2>&1 && command -v wpctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
+
+dump=$(pw-dump 2>/dev/null) || exit 0
+wait_s=${DOTS_HDMI_RESET_WAIT:-0.5}
+
+jq -r '
+  .[]
+  | select(.type == "PipeWire:Interface:Device")
+  | select(.info.props["device.api"] == "alsa" and .info.props["alsa.driver_name"] == "snd_hda_intel")
+  | .id as $id
+  | (.info.params.Profile[0] // empty) as $cur
+  | select(($cur.name // "" | ascii_downcase | contains("hdmi")))
+  | (first(.info.params.EnumProfile[]? | select(.name == "off") | .index) // empty) as $off
+  | select($off != $cur.index)
+  | "\($id) \($off) \($cur.index)"
+' <<<"$dump" | while read -r id off active; do
+  if wpctl set-profile "$id" "$off"; then
+    sleep "$wait_s"
+    wpctl set-profile "$id" "$active"
+  fi
+done
+
+exit
+}
